@@ -23,7 +23,7 @@ A Go static analyzer that enforces conventions for projects built with
 | Category | Checks |
 |----------|--------|
 | **Logging** | Message style, structured fields, logger use, and eager field evaluation |
-| **Testing** | Manual assertions that can use `retrogolib/assert` |
+| **Testing** | Manual assertions that can use `retrogolib/assert`, and `TestMain` functions |
 | **Collections** | Map-based sets and inefficient `retrogolib/set` operations |
 | **Code quality** | Declaration and signature layout, naming, assignments, and statement spacing |
 | **Markdown** | Table cell counts in headers, separator rows, and body rows |

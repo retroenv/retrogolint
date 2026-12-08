@@ -43,6 +43,7 @@ func NewRegistry() *Registry {
 	r.Register(collections.NewSetProjectionRule())
 	r.Register(collections.NewSetSortRule())
 	r.Register(linttesting.NewAssertUsageRule())
+	r.Register(linttesting.NewTestMainRule())
 	r.Register(markdownrules.NewTableStructureRule())
 	r.Register(codequality.NewBlockPaddingRule())
 	r.Register(codequality.NewFuncLiteralMultilineRule())

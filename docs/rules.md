@@ -211,6 +211,7 @@ Prefer:
 | Rule | Severity | Checks |
 |------|----------|--------|
 | `assert-usage` | warning | Manual test assertions that should use `retrogolib/assert` helpers |
+| `testing-testmain` | warning | `TestMain(m *testing.M)` functions in `_test.go` files |
 
 Examples:
 
@@ -229,4 +230,22 @@ Prefer:
 ```go
 assert.NoError(t, err)
 assert.Len(t, items, 3)
+```
+
+`TestMain` runs for all tests of a directory, but the individual test does not
+show this. `testing-testmain` reports this function:
+
+```go
+func TestMain(m *testing.M) {
+	setupDatabase()
+	os.Exit(m.Run())
+}
+```
+
+Call the setup explicitly in each test that needs it:
+
+```go
+func TestQuery(t *testing.T) {
+	setupDatabase(t)
+}
 ```
