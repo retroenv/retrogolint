@@ -54,6 +54,7 @@ func NewRegistry() *Registry {
 	r.Register(codequality.NewMultiAssignRule())
 	r.Register(codequality.NewParamPriorityRule())
 	r.Register(codequality.NewParamTypeCombineRule())
+	r.Register(codequality.NewRangeLiteralRule())
 	r.Register(codequality.NewStatementSeparationRule())
 	r.Register(codequality.NewStructLiteralMultilineRule())
 	r.Register(codequality.NewSwitchCaseSeparationRule())

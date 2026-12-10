@@ -142,6 +142,24 @@ func TestAnalyzer_AnalyzeFiles_FuncLiteralMultiline(t *testing.T) {
 	assert.Len(t, valid, 0)
 }
 
+func TestAnalyzer_AnalyzeFiles_RangeLiteral(t *testing.T) {
+	cfg := linterconfig.DefaultConfig()
+	cfg.Rules = []string{"codequality-range-literal"}
+	a := New(cfg, rules.NewRegistry())
+
+	invalid, err := a.AnalyzeFiles([]string{"../../testdata/invalid/range_literal.go"})
+	assert.NoError(t, err)
+	assert.Len(t, invalid, 1)
+	if len(invalid) == 1 {
+		assert.Equal(t, "codequality-range-literal", invalid[0].Rule)
+		assert.Equal(t, 32, invalid[0].Position.Line)
+	}
+
+	valid, err := a.AnalyzeFiles([]string{"../../testdata/valid/range_literal.go"})
+	assert.NoError(t, err)
+	assert.Len(t, valid, 0)
+}
+
 func TestAnalyzer_AnalyzeFiles_ReturnsParseError(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "broken.go")

@@ -240,6 +240,7 @@ func TestRegistryValidateFilters(t *testing.T) {
 		"codequality-func-signature-layout",
 		"codequality-multi-assign",
 		"codequality-param-type-combine",
+		"codequality-range-literal",
 	}))
 
 	err := registry.ValidateFilters([]string{"logging-capitalisation"})
