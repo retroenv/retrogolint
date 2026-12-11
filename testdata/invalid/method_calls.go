@@ -1,28 +1,17 @@
 package testdata
 
-import "net"
+import (
+	"net"
 
-type Field struct {
-	Key   string
-	Value interface{}
-}
+	"github.com/retroenv/retrogolib/log"
+)
 
-type Logger struct{}
+func exampleMethodCalls(logger *log.Logger) {
+	addr := &net.TCPAddr{
+		IP:   net.IPv4(127, 0, 0, 1),
+		Port: 8080,
+	}
 
-func (l *Logger) Info(msg string, fields ...Field) {}
-
-func String(key string, value string) Field {
-	return Field{Key: key, Value: value}
-}
-
-func Stringer(key string, value interface{ String() string }) Field {
-	return Field{Key: key, Value: value.String()}
-}
-
-func ExampleMethodCalls() {
-	logger := &Logger{}
-	addr := &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 8080}
-
-	// Bad: using .String() method with log.String (should use log.Stringer)
-	logger.Info("Connection", String("address", addr.String()))
+	// Bad: String method call in log.String. Use log.Stringer.
+	logger.Info("Connection", log.String("address", addr.String()))
 }

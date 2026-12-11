@@ -1,27 +1,10 @@
 package testdata
 
-type Field struct {
-	Key   string
-	Value interface{}
-}
+import "github.com/retroenv/retrogolib/log"
 
-type Logger struct{}
-
-func (l *Logger) Info(msg string, fields ...Field) {}
-
-func String(key string, value string) Field {
-	return Field{Key: key, Value: value}
-}
-
-func StringFunc(key string, fn func() string) Field {
-	return Field{Key: key, Value: fn()}
-}
-
-func ExampleEfficiency() {
-	logger := &Logger{}
-
-	// Bad: calling expensive function directly (should use StringFunc for lazy evaluation)
-	logger.Info("Process", String("result", expensiveOperation()))
+func exampleEfficiency(logger *log.Logger) {
+	// Bad: the function call is evaluated before the log level check. Use log.StringFunc.
+	logger.Info("Process", log.String("result", expensiveOperation()))
 }
 
 func expensiveOperation() string {

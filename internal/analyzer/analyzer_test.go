@@ -22,28 +22,24 @@ func TestAnalyzer_AnalyzeFiles(t *testing.T) {
 	a := New(cfg, registry)
 
 	tests := []struct {
-		name          string
-		files         []string
-		wantError     bool
-		minViolations int
+		name           string
+		files          []string
+		wantViolations int
 	}{
 		{
-			name:          "analyze valid file",
-			files:         []string{"../../testdata/valid/correct.go"},
-			wantError:     false,
-			minViolations: 0,
+			name:           "analyze valid file",
+			files:          []string{"../../testdata/valid/correct.go"},
+			wantViolations: 0,
 		},
 		{
-			name:          "analyze file with violations",
-			files:         []string{"../../testdata/invalid/capitalization.go"},
-			wantError:     false,
-			minViolations: 0, // Will vary based on file content
+			name:           "analyze file with violations",
+			files:          []string{"../../testdata/invalid/capitalization.go"},
+			wantViolations: 3,
 		},
 		{
-			name:          "analyze multiple files",
-			files:         []string{"../../testdata/valid/correct.go", "../../testdata/invalid/field_casing.go"},
-			wantError:     false,
-			minViolations: 0,
+			name:           "analyze multiple files",
+			files:          []string{"../../testdata/valid/correct.go", "../../testdata/invalid/field_casing.go"},
+			wantViolations: 3,
 		},
 	}
 
@@ -51,15 +47,62 @@ func TestAnalyzer_AnalyzeFiles(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			violations, err := a.AnalyzeFiles(tt.files)
 
-			if tt.wantError {
-				assert.Error(t, err)
-				return
-			}
-
 			assert.NoError(t, err)
-			assert.True(t, len(violations) >= tt.minViolations)
+			assert.Len(t, violations, tt.wantViolations)
 		})
 	}
+}
+
+// TestAnalyzer_AnalyzeFiles_InvalidFixtures makes sure that each invalid fixture
+// continues to cause violations of its target rule.
+func TestAnalyzer_AnalyzeFiles_InvalidFixtures(t *testing.T) {
+	tests := []struct {
+		file           string
+		rule           string
+		wantViolations int
+	}{
+		{file: "assert_equal_len_test.go", rule: "assert-usage", wantViolations: 3},
+		{file: "assert_usage_test.go", rule: "assert-usage", wantViolations: 13},
+		{file: "capitalization.go", rule: "logging-capitalization", wantViolations: 3},
+		{file: "efficiency.go", rule: "logging-efficiency", wantViolations: 1},
+		{file: "field_casing.go", rule: "logging-field-casing", wantViolations: 3},
+		{file: "hex_formatting.go", rule: "logging-hex-formatting", wantViolations: 2},
+		{file: "method_calls.go", rule: "logging-method-calls", wantViolations: 1},
+		{file: "nil_check.go", rule: "logging-nil-check", wantViolations: 3},
+		{file: "set_projection.go", rule: "collections-set-projection", wantViolations: 3},
+		{file: "testmain_test.go", rule: "testing-testmain", wantViolations: 1},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.file, func(t *testing.T) {
+			cfg := linterconfig.DefaultConfig()
+			cfg.Severity = "info"
+			cfg.Rules = []string{tt.rule}
+			a := New(cfg, rules.NewRegistry())
+
+			violations, err := a.AnalyzeFiles([]string{filepath.Join("../../testdata/invalid", tt.file)})
+
+			assert.NoError(t, err)
+			assert.Len(t, violations, tt.wantViolations)
+		})
+	}
+}
+
+// TestAnalyzer_AnalyzePackages_ValidFixtures makes sure that the valid fixtures
+// cause no violations of any rule.
+func TestAnalyzer_AnalyzePackages_ValidFixtures(t *testing.T) {
+	cfg := linterconfig.DefaultConfig()
+	cfg.Severity = "info"
+	a := New(cfg, rules.NewRegistry())
+
+	files, err := a.expandPath("../../testdata/valid")
+	assert.NoError(t, err)
+	assert.True(t, len(files) > 0)
+
+	violations, err := a.AnalyzeFiles(files)
+
+	assert.NoError(t, err)
+	assert.Len(t, violations, 0)
 }
 
 func TestAnalyzer_AnalyzeFiles_MultiAssign(t *testing.T) {
