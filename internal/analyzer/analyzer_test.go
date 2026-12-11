@@ -105,6 +105,47 @@ func TestAnalyzer_AnalyzePackages_ValidFixtures(t *testing.T) {
 	assert.Len(t, violations, 0)
 }
 
+func TestAnalyzer_AnalyzePackages_SkipsDuplicateFiles(t *testing.T) {
+	cfg := linterconfig.DefaultConfig()
+	cfg.Rules = []string{"logging-capitalization"}
+	a := New(cfg, rules.NewRegistry())
+
+	violations, err := a.AnalyzePackages([]string{
+		"../../testdata/invalid/capitalization.go",
+		"../../testdata/invalid",
+		"../../testdata/invalid/...",
+		"../../testdata/invalid/./capitalization.go",
+	})
+
+	assert.NoError(t, err)
+	assert.Len(t, violations, 3)
+}
+
+func TestAnalyzer_FindSourceFiles_WalksRoot(t *testing.T) {
+	root := t.TempDir()
+	for _, name := range []string{"sub/visible.go", ".hidden/hidden.go"} {
+		path := filepath.Join(root, name)
+		assert.NoError(t, os.MkdirAll(filepath.Dir(path), 0755))
+		assert.NoError(t, os.WriteFile(path, []byte("package fixture\n"), 0644))
+	}
+
+	a := New(linterconfig.DefaultConfig(), rules.NewRegistry())
+
+	// A parent directory root must not be skipped as a hidden directory.
+	parent := filepath.Join(root, "sub") + string(filepath.Separator) + ".."
+	files, err := a.findSourceFiles(parent)
+	assert.NoError(t, err)
+	assert.Len(t, files, 1)
+	if len(files) == 1 {
+		assert.Equal(t, "visible.go", filepath.Base(files[0]))
+	}
+
+	// A hidden directory that the caller names as the root is analyzed.
+	files, err = a.findSourceFiles(filepath.Join(root, ".hidden"))
+	assert.NoError(t, err)
+	assert.Len(t, files, 1)
+}
+
 func TestAnalyzer_AnalyzeFiles_MultiAssign(t *testing.T) {
 	cfg := linterconfig.DefaultConfig()
 	cfg.Rules = []string{"codequality-multi-assign"}
@@ -443,15 +484,6 @@ func TestAnalyzer_LimitViolationsPerRule(t *testing.T) {
 	for rule, count := range counts {
 		assert.True(t, count <= cfg.MaxPerRule, "rule %s has %d violations", rule, count)
 	}
-}
-
-func TestAnalyzer_FileSet(t *testing.T) {
-	cfg := linterconfig.DefaultConfig()
-	registry := rules.NewRegistry()
-	a := New(cfg, registry)
-
-	fset := a.FileSet()
-	assert.NotNil(t, fset)
 }
 
 func TestAnalyzer_FilterViolations_DeterministicBeforeLimit(t *testing.T) {

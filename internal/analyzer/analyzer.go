@@ -15,6 +15,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/retroenv/retrogolib/set"
 	"github.com/retroenv/retrogolint/internal/linterconfig"
 	"github.com/retroenv/retrogolint/internal/rules"
 	"github.com/retroenv/retrogolint/internal/rules/api"
@@ -35,23 +36,28 @@ func New(cfg *linterconfig.Config, registry *rules.Registry) *Analyzer {
 	}
 }
 
-// FileSet returns the token.FileSet used by this analyzer.
-func (a *Analyzer) FileSet() *token.FileSet {
-	return token.NewFileSet()
-}
-
 // AnalyzePackages analyzes Go packages at the given paths.
 // Paths can be files, directories, or Go package patterns like "./...".
 func (a *Analyzer) AnalyzePackages(paths []string) ([]violation.Violation, error) {
 	var allFiles []string
 
+	seen := set.New[string]()
 	for _, path := range paths {
 		files, err := a.expandPath(path)
 		if err != nil {
 			return nil, fmt.Errorf("failed to expand path %s: %w", path, err)
 		}
 
-		allFiles = append(allFiles, files...)
+		// Overlapping paths, such as "./..." and "./internal/...", give the same file more than once.
+		for _, file := range files {
+			key := filepath.Clean(file)
+			if seen.Contains(key) {
+				continue
+			}
+
+			seen.Add(key)
+			allFiles = append(allFiles, file)
+		}
 	}
 
 	return a.AnalyzeFiles(allFiles)
@@ -242,8 +248,8 @@ func (a *Analyzer) findSourceFiles(dir string) ([]string, error) {
 		}
 
 		if info.IsDir() {
-			// Skip directories starting with . (except "." itself).
-			if strings.HasPrefix(info.Name(), ".") && info.Name() != "." {
+			// Skip hidden directories below the root. Always walk the root, which can be "." or "..".
+			if path != dir && strings.HasPrefix(info.Name(), ".") {
 				return filepath.SkipDir
 			}
 
