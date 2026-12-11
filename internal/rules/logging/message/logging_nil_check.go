@@ -46,6 +46,11 @@ func (r *LoggingNilCheckRule) Check(fset *token.FileSet, file *ast.File) []viola
 			return true
 		}
 
+		// An else branch runs only for a nil logger, thus the check is necessary.
+		if ifStmt.Else != nil {
+			return true
+		}
+
 		loggerExpr := r.getLoggerNilCheckExpr(ifStmt.Cond)
 		if loggerExpr == "" {
 			return true

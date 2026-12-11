@@ -68,6 +68,18 @@ func test(logger *Logger) {
 			wantViolations: 0,
 		},
 		{
+			name: "nil check with else branch (not a violation)",
+			code: `package test
+func test(logger *Logger) {
+	if logger != nil {
+		logger.Info("Has logger")
+	} else {
+		fallback()
+	}
+}`,
+			wantViolations: 0,
+		},
+		{
 			name: "selector nil check",
 			code: `package test
 type Mapper struct {
