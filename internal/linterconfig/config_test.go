@@ -79,6 +79,46 @@ exclude_files = *_gen.go
 	assert.Equal(t, "*_gen.go", fileCfg.ExcludeFiles)
 }
 
+func TestLoadFileConfig_GlobalSectionAfterRuleSection(t *testing.T) {
+	content := `severity = info
+
+[rule.logging]
+exclude-tests = true
+
+[output]
+format = json
+
+[rule.logging-capitalization]
+exclude-dirs = generated
+
+[rules]
+disabled-rules = logging-efficiency
+`
+
+	fileCfg, err := loadFileConfigBytes([]byte(content), "testdata")
+	assert.NoError(t, err)
+	assert.Equal(t, "info", fileCfg.Severity)
+	assert.Equal(t, "json", fileCfg.Format)
+	assert.Equal(t, "logging-efficiency", fileCfg.DisabledRules)
+	assert.False(t, fileCfg.ExcludeTests)
+	assert.Equal(t, "", fileCfg.ExcludeDirs)
+
+	assert.Len(t, fileCfg.RuleExclusions, 2)
+	assert.True(t, fileCfg.RuleExclusions["logging"].ExcludeTests)
+	assert.Equal(t, "generated", fileCfg.RuleExclusions["logging-capitalization"].ExcludeDirs)
+}
+
+func TestLoadFileConfig_RuleSectionSyntaxError(t *testing.T) {
+	content := `format = json
+
+[rule.logging]
+not a key value line
+`
+
+	_, err := loadFileConfigBytes([]byte(content), "testdata")
+	assert.Error(t, err)
+}
+
 func TestLoadFileConfig_PerRuleExclusions(t *testing.T) {
 	content := `[rule.logging-capitalization]
 exclude-files = assert/*_test.go

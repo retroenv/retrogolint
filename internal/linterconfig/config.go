@@ -178,8 +178,8 @@ func ApplyFileConfig(cfg *Config, fileCfg FileConfig) error {
 
 func loadFileConfigBytes(data []byte, source string) (FileConfig, error) {
 	fileCfg := DefaultFileConfig()
-	normalized := normalizeConfigData(data)
-	parsed, err := config.Parse(bytes.NewReader(normalized), config.Options{})
+	global, sections := splitConfigData(data)
+	parsed, err := config.Parse(bytes.NewReader(global), config.Options{})
 	if err != nil {
 		return FileConfig{}, fmt.Errorf("failed to parse config file %s: %w", source, err)
 	}
@@ -187,48 +187,69 @@ func loadFileConfigBytes(data []byte, source string) (FileConfig, error) {
 		return FileConfig{}, fmt.Errorf("failed to read config file %s: %w", source, err)
 	}
 
+	// Parse the other sections only to report their syntax errors.
+	if _, err := config.Parse(bytes.NewReader(sections), config.Options{}); err != nil {
+		return FileConfig{}, fmt.Errorf("failed to parse config file %s: %w", source, err)
+	}
+
 	fileCfg.RuleExclusions = extractRuleExclusions(data)
 
 	return fileCfg, nil
 }
 
-func normalizeConfigData(data []byte) []byte {
+// splitConfigData normalizes the configuration data and divides it into the global
+// settings and the other sections. The global settings are the keys at the start of
+// the file and the keys below a global section header. A global section can follow
+// another section. Each result keeps the line count of the input, thus a parse error
+// reports the correct line number.
+func splitConfigData(data []byte) (global, sections []byte) {
 	lines := strings.Split(string(data), "\n")
-	for i, line := range lines {
-		trimmedLeft := strings.TrimLeft(line, " \t")
-		if strings.HasPrefix(trimmedLeft, ";") {
-			prefixLen := len(line) - len(trimmedLeft)
-			line = line[:prefixLen] + "#" + trimmedLeft[1:]
-		}
+	globalLines := make([]string, len(lines))
+	sectionLines := make([]string, len(lines))
+	inSection := false
 
+	for i, line := range lines {
+		line = normalizeConfigLine(line)
 		trimmed := strings.TrimSpace(line)
 		if isGlobalSectionHeader(trimmed) {
-			lines[i] = ""
+			inSection = false
 			continue
 		}
 
 		if strings.HasPrefix(trimmed, "[") {
-			lines[i] = line
-			continue
+			inSection = true
 		}
 
-		if trimmed == "" || strings.HasPrefix(trimmed, "#") || !strings.Contains(trimmed, "=") {
-			lines[i] = line
-			continue
+		if inSection {
+			sectionLines[i] = line
+		} else {
+			globalLines[i] = line
 		}
-
-		eq := strings.Index(line, "=")
-		if eq == -1 {
-			lines[i] = line
-			continue
-		}
-
-		keyPart := line[:eq]
-		keyPart = strings.ReplaceAll(keyPart, "_", "-")
-		lines[i] = keyPart + line[eq:]
 	}
 
-	return []byte(strings.Join(lines, "\n"))
+	return []byte(strings.Join(globalLines, "\n")), []byte(strings.Join(sectionLines, "\n"))
+}
+
+// normalizeConfigLine changes a ";" comment prefix to "#" and changes the "_"
+// separators of a key to "-".
+func normalizeConfigLine(line string) string {
+	trimmedLeft := strings.TrimLeft(line, " \t")
+	if strings.HasPrefix(trimmedLeft, ";") {
+		prefixLen := len(line) - len(trimmedLeft)
+		line = line[:prefixLen] + "#" + trimmedLeft[1:]
+	}
+
+	trimmed := strings.TrimSpace(line)
+	if trimmed == "" || strings.HasPrefix(trimmed, "[") || strings.HasPrefix(trimmed, "#") {
+		return line
+	}
+
+	eq := strings.Index(line, "=")
+	if eq == -1 {
+		return line
+	}
+
+	return strings.ReplaceAll(line[:eq], "_", "-") + line[eq:]
 }
 
 func isGlobalSectionHeader(line string) bool {

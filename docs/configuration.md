@@ -33,6 +33,7 @@ exclude-files = *_generated.go,assert/*_test.go
 Notes:
 
 - Keys may use `-` or `_` separators.
+- Global keys can also follow the section headers `[output]`, `[rules]`, and `[integration]`.
 - Lines starting with `#` or `;` are comments.
 - Empty `rules` means all rules are enabled.
 - Unknown rule names or categories in `rules` and `disabled-rules` are reported as errors.
