@@ -5,6 +5,7 @@ import (
 	"go/ast"
 	"go/token"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/retroenv/retrogolint/internal/rules/api"
 	"github.com/retroenv/retrogolint/internal/violation"
@@ -67,8 +68,9 @@ func (r *LoggingCapitalizationRule) Check(fset *token.FileSet, file *ast.File) [
 			return true
 		}
 
-		firstRune := rune(message[0])
-		if !unicode.IsUpper(firstRune) && unicode.IsLetter(firstRune) {
+		firstRune, _ := utf8.DecodeRuneInString(message)
+		// A letter without case, such as a Devanagari letter, has no uppercase form.
+		if unicode.IsLower(firstRune) {
 			pos := fset.Position(messageArg.Pos())
 
 			violations = append(violations, violation.Violation{

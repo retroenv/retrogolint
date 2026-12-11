@@ -95,6 +95,23 @@ func test(t *testing.T) {
 			wantViolations: 0,
 		},
 		{
+			name: "lowercase multi-byte letter at start",
+			code: `package test
+func test(logger Logger) {
+	logger.Info("éléments loaded")
+}`,
+			wantViolations: 1,
+		},
+		{
+			name: "multi-byte symbol at start",
+			code: `package test
+func test(logger Logger) {
+	logger.Info("→ starting")
+	logger.Info("नमस्ते message")
+}`,
+			wantViolations: 0,
+		},
+		{
 			name: "lowercase message in log wrapper",
 			code: `package test
 func test() {
