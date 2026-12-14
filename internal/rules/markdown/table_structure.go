@@ -202,7 +202,7 @@ func isSeparatorRow(cells []string) bool {
 	}
 
 	for _, cell := range cells {
-		if !isSeparatorCell(cell) {
+		if !separatorCellPattern.MatchString(cell) {
 			return false
 		}
 	}
@@ -217,7 +217,7 @@ func isMixedSeparatorRow(cells []string) bool {
 
 	for _, cell := range cells {
 		switch {
-		case isSeparatorCell(cell):
+		case separatorCellPattern.MatchString(cell):
 			hasSeparator = true
 		case cell != "":
 			hasContent = true
@@ -225,8 +225,4 @@ func isMixedSeparatorRow(cells []string) bool {
 	}
 
 	return hasSeparator && hasContent
-}
-
-func isSeparatorCell(cell string) bool {
-	return separatorCellPattern.MatchString(cell)
 }

@@ -195,7 +195,7 @@ func (a *Analyzer) analyzeJobs(jobs <-chan string, results chan<- fileAnalysisRe
 
 // filterViolations filters violations by severity and applies per-rule limits.
 func (a *Analyzer) filterViolations(violations []violation.Violation) []violation.Violation {
-	minSeverity := a.config.MinSeverity()
+	minSeverity := violation.ParseSeverity(a.config.Severity)
 	filtered := make([]violation.Violation, 0, len(violations))
 	for _, v := range violations {
 		if v.ShouldReport(minSeverity) {

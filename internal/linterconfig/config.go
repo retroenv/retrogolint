@@ -10,7 +10,6 @@ import (
 	"strings"
 
 	"github.com/retroenv/retrogolib/config"
-	"github.com/retroenv/retrogolint/internal/violation"
 )
 
 const (
@@ -56,11 +55,6 @@ type FileConfig struct {
 
 	// Per-rule exclusions (key is rule name or category)
 	RuleExclusions map[string]RuleFileConfig
-}
-
-// MinSeverity returns the minimum severity as a violation.Severity value.
-func (c *Config) MinSeverity() violation.Severity {
-	return violation.ParseSeverity(c.Severity)
 }
 
 // ShouldSkipPath checks if a path should be skipped (doesn't exist or is excluded).
