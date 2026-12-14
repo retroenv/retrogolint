@@ -181,6 +181,15 @@ func Build() {}
 			wantViolations: 1,
 		},
 		{
+			name:     "unexported type name that starts with a multi-byte letter",
+			filename: "test.go",
+			code: `package test
+func Exported() {}
+type ñandu struct{}
+`,
+			wantViolations: 0,
+		},
+		{
 			name:     "method on unexported receiver is unexported",
 			filename: "test.go",
 			code: `package test

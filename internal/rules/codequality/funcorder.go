@@ -180,7 +180,7 @@ func (r *FuncOrderRule) categorizeFunc(funcDecl *ast.FuncDecl) (declInfo, bool) 
 	}
 
 	if isConstructor(funcDecl) {
-		if isExported(name) {
+		if ast.IsExported(name) {
 			info.category = categoryExportedConstructor
 		} else {
 			info.category = categoryUnexportedConstructor
@@ -189,7 +189,7 @@ func (r *FuncOrderRule) categorizeFunc(funcDecl *ast.FuncDecl) (declInfo, bool) 
 		return info, true
 	}
 
-	if isExported(name) {
+	if ast.IsExported(name) {
 		info.category = categoryExportedFunction
 	} else {
 		info.category = categoryUnexportedFunction
@@ -220,7 +220,7 @@ func (r *FuncOrderRule) categorizeTypeDecl(genDecl *ast.GenDecl) (declInfo, bool
 		typ:  typeSpec,
 	}
 
-	if isExported(name) {
+	if ast.IsExported(name) {
 		info.category = categoryExportedType
 	} else {
 		info.category = categoryUnexportedType
@@ -349,7 +349,7 @@ func categorizeMethod(name string, recv *ast.FieldList) funcCategory {
 	if !receiverExported {
 		return categoryUnexportedTypeMethod
 	}
-	if isExported(name) {
+	if ast.IsExported(name) {
 		return categoryExportedMethod
 	}
 
@@ -364,10 +364,6 @@ func isTestFile(fset *token.FileSet, file *ast.File) bool {
 
 func isInitFunction(name string, isMethod bool) bool {
 	return name == "init" && !isMethod
-}
-
-func isExported(name string) bool {
-	return len(name) > 0 && unicode.IsUpper(rune(name[0]))
 }
 
 func isConstructor(funcDecl *ast.FuncDecl) bool {
@@ -439,7 +435,7 @@ func isPredeclaredType(name string) bool {
 func isExportedReceiverType(expr ast.Expr) bool {
 	switch t := expr.(type) {
 	case *ast.Ident:
-		return isExported(t.Name)
+		return ast.IsExported(t.Name)
 	case *ast.StarExpr:
 		return isExportedReceiverType(t.X)
 	case *ast.IndexExpr:
@@ -456,7 +452,7 @@ func isUnexportedType(typeSpec *ast.TypeSpec) bool {
 		return false
 	}
 
-	return !isExported(typeSpec.Name.Name)
+	return !ast.IsExported(typeSpec.Name.Name)
 }
 
 func typeReferencesIdent(expr ast.Expr, ident string) bool {
