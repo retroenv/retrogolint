@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"go/ast"
 	"go/token"
+	"go/types"
 	"strings"
 
 	"github.com/retroenv/retrogolint/internal/rules/api"
@@ -233,7 +234,8 @@ func (r *AssertUsageRule) checkFalsePattern(fset *token.FileSet, ifStmt *ast.IfS
 		return nil
 	}
 
-	condStr := r.exprToString(ifStmt.Cond)
+	// Only identifiers and selectors are reported. Other conditions, such as calls, are not.
+	condStr := api.ExprToString(ifStmt.Cond)
 	if condStr == "" {
 		return nil
 	}
@@ -425,7 +427,7 @@ func (r *AssertUsageRule) exprToString(expr ast.Expr) string {
 		}
 	}
 
-	return ""
+	return types.ExprString(expr)
 }
 
 // checkAssertEqualLen detects "assert.Equal(t, n, len(x))" patterns that should use assert.Len.

@@ -233,6 +233,53 @@ func TestFoo(t *testing.T) {
 			wantMessage:   "Use assert.Len(t, items, 2) instead of assert.Equal with len()",
 		},
 		{
+			name: "True pattern with call condition",
+			code: `package test
+import "testing"
+func TestFoo(t *testing.T) {
+	if !strings.Contains(got, want) {
+		t.Errorf("missing value")
+	}
+}`,
+			wantViolation: true,
+			wantMessage:   "Use assert.True(t, strings.Contains(got, want)) instead of manual boolean check",
+		},
+		{
+			name: "Equal pattern with index expression",
+			code: `package test
+import "testing"
+func TestFoo(t *testing.T) {
+	if items[0] != 3 {
+		t.Errorf("wrong value")
+	}
+}`,
+			wantViolation: true,
+			wantMessage:   "Use assert.Equal(t, 3, items[0]) instead of manual equality check",
+		},
+		{
+			name: "Len pattern with slice expression",
+			code: `package test
+import "testing"
+func TestFoo(t *testing.T) {
+	if len(items[1:]) != 2 {
+		t.Errorf("wrong length")
+	}
+}`,
+			wantViolation: true,
+			wantMessage:   "Use assert.Len(t, items[1:], 2) instead of manual length check",
+		},
+		{
+			name: "call condition without negation - should not trigger",
+			code: `package test
+import "testing"
+func TestFoo(t *testing.T) {
+	if strings.Contains(got, want) {
+		t.Errorf("unexpected value")
+	}
+}`,
+			wantViolation: false,
+		},
+		{
 			name: "assert.Equal without len() - should not trigger",
 			code: `package test
 import "testing"
@@ -247,16 +294,10 @@ func TestFoo(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			// The rule analyzes only test files, thus all cases use a test filename.
 			fset := token.NewFileSet()
-			file, err := parser.ParseFile(fset, "test.go", tt.code, 0)
+			file, err := parser.ParseFile(fset, "test_test.go", tt.code, 0)
 			assert.NoError(t, err)
-
-			// Override filename for test file detection
-			if tt.wantViolation {
-				fset = token.NewFileSet()
-				file, err = parser.ParseFile(fset, "test_test.go", tt.code, 0)
-				assert.NoError(t, err)
-			}
 
 			violations := rule.Check(fset, file)
 
