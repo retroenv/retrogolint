@@ -79,6 +79,12 @@ func (a *Analyzer) AnalyzeFiles(paths []string) ([]violation.Violation, error) {
 		return nil, err
 	}
 
+	moduleViolations, err := a.analyzeModuleRules(paths, activeRules)
+	if err != nil {
+		return nil, err
+	}
+	allViolations = append(allViolations, moduleViolations...)
+
 	// Apply per-rule exclusions before severity filtering
 	filteredByExclusions := a.filterByRuleExclusions(allViolations)
 

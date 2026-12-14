@@ -46,6 +46,7 @@ func NewRegistry() *Registry {
 	r.Register(linttesting.NewTestMainRule())
 	r.Register(markdownrules.NewTableStructureRule())
 	r.Register(codequality.NewBlockPaddingRule())
+	r.Register(codequality.NewForwardingWrapperRule())
 	r.Register(codequality.NewFuncLiteralMultilineRule())
 	r.Register(codequality.NewFuncOrderRule())
 	r.Register(codequality.NewFuncSignatureLayoutRule())

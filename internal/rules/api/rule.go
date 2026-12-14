@@ -44,6 +44,24 @@ type GoRule interface {
 	Check(fset *token.FileSet, file *ast.File) []violation.Violation
 }
 
+// Package holds the parsed Go files of one package of a module.
+type Package struct {
+	// Dir is the slash-separated directory of the package relative to the module root.
+	Dir string
+	// ImportPath is empty if the module has no go.mod file.
+	ImportPath string
+	Name       string
+	Files      []*ast.File
+}
+
+// ModuleRule represents a lint rule that inspects all Go source files of a module.
+type ModuleRule interface {
+	Rule
+
+	// CheckModule returns the violations found in the packages of one module.
+	CheckModule(fset *token.FileSet, packages []Package) []violation.Violation
+}
+
 // FileRule represents a lint rule that inspects one non-Go source file.
 type FileRule interface {
 	Rule

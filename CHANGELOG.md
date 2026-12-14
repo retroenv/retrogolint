@@ -2,6 +2,23 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+Added:
+
+* add `codequality-forwarding-wrapper` to report functions and methods that only forward parameters or the receiver to another function or method. An exported function or method that only calls an unexported one is reported with a suggestion to rename the unexported one. The rule reads all Go files of the module, also when you analyze only some of them. It does not use type information, so examine each result before you change the code.
+* add `codequality-range-literal` to report a `range` statement over a large composite literal that is written on one line.
+* add `testing-testmain` to report `TestMain` functions in test files.
+
+Fixed:
+
+* paths with a parent directory, such as `../...`, are now analyzed. Overlapping paths, such as `./...` and `./internal/...`, no longer report the same file two times.
+* global settings in a configuration file are now read when they follow a rule section.
+* `logging-capitalization` now reports a message that starts with a lowercase letter outside ASCII, and no longer reports a letter that has no uppercase form.
+* `logging-nil-check` no longer reports a nil check that has an `else` branch.
+* `assert-usage` suggestions now show calls, index expressions, and other complete expressions instead of empty arguments.
+* `codequality-funcorder` now classifies a name that starts with a letter outside ASCII correctly.
+
 ## [v1.0.14] - 2026-11-17
 
 Added:

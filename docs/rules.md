@@ -7,6 +7,7 @@ Rules can be selected by exact rule name or by category. Built-in categories are
 | Rule | Severity | Checks |
 |------|----------|--------|
 | `codequality-block-padding` | warning | Blocks do not start or end with an empty line; the body of a multiline `if` condition, function declaration signature, or function literal signature starts with an empty line or a comment; empty blocks are not checked; a comment on the line of the opening brace is not part of the block content. The rule replaces the golangci-lint `whitespace` linter with `multi-if` and `multi-func` enabled |
+| `codequality-forwarding-wrapper` | warning | Functions and methods do not only forward parameters or the receiver to another function or method; see the description below |
 | `codequality-func-literal-multiline` | warning | Function literals passed directly as call arguments or assigned in declarations use multiple lines for their body; empty bodies, return values, deferred or goroutine calls, and struct field values are not reported; test files are analyzed |
 | `codequality-func-signature-layout` | warning | Function, method, and function type signatures stay on one line through 120 columns; longer signatures keep parameter names on the earliest line where they fit |
 | `codequality-funcorder` | warning | Top-level declarations follow order: exported types, constructors, methods → unexported types, constructors, methods → functions; unexported dependency types must be declared before exported types that use them |
@@ -23,6 +24,29 @@ Rules can be selected by exact rule name or by category. Built-in categories are
 
 `codequality-funcorder` ignores `init` functions and `_test.go` files.
 Dependency usage is detected in exported type definitions and method signatures on exported receiver types.
+
+`codequality-forwarding-wrapper` reports a function or method when its body is one call, or assigns
+the results of one call and returns them, and each argument is a parameter or starts at the receiver.
+Parameters can be in another order or not used. The call target is a function, or a method or function
+field that starts at the receiver, a parameter, or a package variable.
+
+An exported function or method that only calls an unexported one of the same type and package is also
+reported. Give the unexported declaration the exported name, and remove the wrapper.
+
+The rule reads all Go files of the module, so that it does not tell you to inline a wrapper that the module needs:
+
+- A method with a name that an interface of the module or a common standard interface declares.
+- A method that the module uses as a value.
+- A function that the module uses as a value, unless the callee has the same type in the same package.
+- An exported function or method of a package that other modules can import, or with a call that
+  other packages cannot write.
+- A function with a callee of the same package that has other result types.
+- A function with a type conversion as its call.
+- A generic function, a function with a compiler directive, or a test entry point.
+- A function in a file with a build constraint.
+
+The rule does not use type information. It cannot find the method names of interfaces in other modules,
+or the parameter types of a callee in another package. Examine each result before you change the code.
 
 Retrogolint provides `codequality-param-type-combine` because GoCritic's `paramTypeCombine` check skips multiline parameter lists. Long signatures need the rule when line wrapping makes repeated types less visible.
 
