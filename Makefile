@@ -19,6 +19,9 @@ build: ## build retrogolint binary
 install: ## install retrogolint binary
 	CGO_ENABLED=0 go install -ldflags "$(LDFLAGS)" ./cmd/retrogolint
 
+.PHONY: test-race
+test-race: test ## run tests with the race detector
+
 test: ## run tests
 	go test -timeout 10s -race ./...
 
