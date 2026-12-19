@@ -87,3 +87,11 @@ JSON output is intended for tooling:
   "count": 1
 }
 ```
+
+## Configuration errors and exit codes
+
+An unknown section, rule, category, or key causes an error. Use `true` or `false` for
+`exclude-tests` in a rule section.
+
+The command returns 0 for success, 1 for reported violations, and 2 for errors in the
+arguments, configuration, analysis, or report.

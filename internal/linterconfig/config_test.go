@@ -163,3 +163,16 @@ func TestApplyFileConfig_InvalidFormat(t *testing.T) {
 	err := ApplyFileConfig(cfg, fileCfg)
 	assert.Error(t, err)
 }
+
+func TestInvalidSettings(t *testing.T) {
+	for _, input := range []string{
+		"[rule.nope]",
+		"formatt = json",
+		"[rule.logging]\nexclude-tests = yes",
+		"[rule.logging]\nexclude-tests = 1",
+		"[rule.logging]\nexclude-test = false",
+	} {
+		_, err := loadFileConfigBytes([]byte(input), "settings.ini")
+		assert.Error(t, err, input)
+	}
+}

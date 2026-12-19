@@ -23,14 +23,19 @@ var (
 var errViolationsFound = errors.New("violations found")
 
 func main() {
-	if err := run(); err != nil {
-		if errors.Is(err, errViolationsFound) {
-			os.Exit(1)
-		}
+	os.Exit(exitCode(run()))
+}
 
-		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
-		os.Exit(1)
+func exitCode(err error) int {
+	if err == nil {
+		return 0
 	}
+	if errors.Is(err, errViolationsFound) {
+		return 1
+	}
+	fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+
+	return 2
 }
 
 func run() error {

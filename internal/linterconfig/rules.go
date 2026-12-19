@@ -1,9 +1,13 @@
 package linterconfig
 
 import (
+	"fmt"
 	"path"
 	"path/filepath"
 	"strings"
+
+	"github.com/retroenv/retrogolib/config"
+	"github.com/retroenv/retrogolint/internal/rules"
 )
 
 const defaultRules = "" // Empty means all rules enabled
@@ -103,102 +107,41 @@ func filePatternMatches(pattern, filePath string) bool {
 	}
 }
 
-// extractRuleExclusions parses [rule.*] sections from INI data and returns per-rule exclusions.
-func extractRuleExclusions(data []byte) map[string]RuleFileConfig {
+func extractRuleExclusions(parsed *config.Config) (map[string]RuleFileConfig, error) {
 	result := make(map[string]RuleFileConfig)
-	lines := strings.Split(string(data), "\n")
-
-	var currentRule string
-	for _, line := range lines {
-		trimmed := strings.TrimSpace(line)
-
-		if newRule, ok := parseRuleSectionHeader(trimmed); ok {
-			currentRule = newRule
-			result[currentRule] = RuleFileConfig{}
-			continue
-		}
-
-		if shouldResetCurrentRule(trimmed) {
-			currentRule = ""
-			continue
-		}
-
-		if shouldSkipLine(trimmed, currentRule) {
-			continue
-		}
-
-		key, value, ok := parseKeyValue(trimmed)
+	registry := rules.NewRegistry()
+	for section := range parsed.Sections() {
+		name, ok := strings.CutPrefix(section.Name, "rule.")
 		if !ok {
-			continue
+			return nil, fmt.Errorf("unknown section %q", section.Name)
+		}
+		if err := registry.ValidateFilters([]string{name}); err != nil {
+			return nil, fmt.Errorf("line %d: %w", section.Line, err)
+		}
+		result[name] = RuleFileConfig{}
+	}
+
+	for entry := range parsed.Entries() {
+		name := strings.TrimPrefix(entry.Section, "rule.")
+		cfg := result[name]
+		value := entry.Value.Raw
+		switch entry.Key {
+		case "exclude-tests":
+			if !strings.EqualFold(value, "true") && !strings.EqualFold(value, "false") {
+				return nil, fmt.Errorf("line %d: exclude-tests requires true or false", entry.Line)
+			}
+			cfg.ExcludeTests = strings.EqualFold(value, "true")
+
+		case "exclude-dirs":
+			cfg.ExcludeDirs = value
+		case "exclude-files":
+			cfg.ExcludeFiles = value
+		default:
+			return nil, fmt.Errorf("line %d: unknown rule key %q", entry.Line, entry.Key)
 		}
 
-		updateRuleConfig(result, currentRule, key, value)
+		result[name] = cfg
 	}
 
-	return result
-}
-
-// parseRuleSectionHeader extracts rule name from [rule.*] section headers.
-func parseRuleSectionHeader(line string) (string, bool) {
-	if !strings.HasPrefix(line, "[rule.") || !strings.HasSuffix(line, "]") {
-		return "", false
-	}
-
-	ruleName := strings.TrimPrefix(line, "[rule.")
-	ruleName = strings.TrimSuffix(ruleName, "]")
-	if ruleName == "" {
-		return "", false
-	}
-
-	return ruleName, true
-}
-
-// shouldResetCurrentRule checks if we should reset the current rule context.
-func shouldResetCurrentRule(line string) bool {
-	return strings.HasPrefix(line, "[") && !strings.HasPrefix(line, "[rule.")
-}
-
-// shouldSkipLine checks if a line should be skipped during parsing.
-func shouldSkipLine(line, currentRule string) bool {
-	if currentRule == "" {
-		return true
-	}
-	if line == "" {
-		return true
-	}
-
-	return strings.HasPrefix(line, "#") || strings.HasPrefix(line, ";")
-}
-
-// parseKeyValue parses a key=value pair from a config line.
-func parseKeyValue(line string) (key, value string, ok bool) {
-	if !strings.Contains(line, "=") {
-		return "", "", false
-	}
-
-	parts := strings.SplitN(line, "=", 2)
-	if len(parts) != 2 {
-		return "", "", false
-	}
-
-	key = strings.TrimSpace(parts[0])
-	value = strings.TrimSpace(parts[1])
-	key = strings.ReplaceAll(key, "_", "-")
-
-	return key, value, true
-}
-
-// updateRuleConfig updates the rule configuration with a key-value pair.
-func updateRuleConfig(result map[string]RuleFileConfig, ruleName, key, value string) {
-	ruleCfg := result[ruleName]
-	switch key {
-	case "exclude-tests":
-		ruleCfg.ExcludeTests = value == "true" || value == "True" || value == "TRUE"
-	case "exclude-dirs":
-		ruleCfg.ExcludeDirs = value
-	case "exclude-files":
-		ruleCfg.ExcludeFiles = value
-	}
-
-	result[ruleName] = ruleCfg
+	return result, nil
 }

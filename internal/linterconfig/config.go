@@ -177,16 +177,27 @@ func loadFileConfigBytes(data []byte, source string) (FileConfig, error) {
 	if err != nil {
 		return FileConfig{}, fmt.Errorf("failed to parse config file %s: %w", source, err)
 	}
+	for entry := range parsed.Entries() {
+		switch entry.Key {
+		case "format", "severity", "rules", "disabled-rules", "max-per-rule", "exclude-tests", "exclude-dirs", "exclude-files", "enable-all":
+		default:
+			return FileConfig{}, fmt.Errorf("%s:%d: unknown key %q", source, entry.Line, entry.Key)
+		}
+	}
+
 	if err := parsed.Unmarshal(&fileCfg); err != nil {
 		return FileConfig{}, fmt.Errorf("failed to read config file %s: %w", source, err)
 	}
 
-	// Parse the other sections only to report their syntax errors.
-	if _, err := config.Parse(bytes.NewReader(sections), config.Options{}); err != nil {
+	ruleData, err := config.Parse(bytes.NewReader(sections), config.Options{})
+	if err != nil {
 		return FileConfig{}, fmt.Errorf("failed to parse config file %s: %w", source, err)
 	}
 
-	fileCfg.RuleExclusions = extractRuleExclusions(data)
+	fileCfg.RuleExclusions, err = extractRuleExclusions(ruleData)
+	if err != nil {
+		return FileConfig{}, fmt.Errorf("%s: %w", source, err)
+	}
 
 	return fileCfg, nil
 }
