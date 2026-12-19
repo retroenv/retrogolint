@@ -8,7 +8,7 @@ import (
 	"github.com/retroenv/retrogolint/internal/violation"
 )
 
-// LoggingZeroValueRule detects usage of &log.Logger{} which creates an unsafe zero-value logger.
+// LoggingZeroValueRule detects usage of &log.Logger{} which creates a zero-value logger.
 type LoggingZeroValueRule struct{}
 
 // NewLoggingZeroValueRule creates a new LoggingZeroValueRule.
@@ -23,7 +23,7 @@ func (r *LoggingZeroValueRule) Name() string {
 
 // Description returns the rule description.
 func (r *LoggingZeroValueRule) Description() string {
-	return "Use of &log.Logger{} creates an unsafe zero-value logger that will crash - use nil instead"
+	return "Prefer nil to &log.Logger{} for a disabled logger"
 }
 
 // Severity returns the default severity.
@@ -65,7 +65,7 @@ func (r *LoggingZeroValueRule) Check(fset *token.FileSet, file *ast.File) []viol
 
 		violations = append(violations, violation.Violation{
 			Rule:     r.Name(),
-			Message:  "Use of &log.Logger{} creates unsafe zero-value logger - use nil instead (logger methods are nil-safe)",
+			Message:  "Prefer nil to &log.Logger{} for a disabled logger",
 			Position: pos,
 			Severity: r.Severity(),
 		})

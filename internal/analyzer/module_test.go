@@ -42,3 +42,47 @@ func writeSource(t *testing.T, dir, name, source string) string {
 
 	return path
 }
+
+func TestLoggerWithCustomName(t *testing.T) {
+	source := `package demo
+import telemetry "github.com/retroenv/retrogolib/log"
+
+func run(audit *telemetry.Logger) {
+	if audit != nil {
+		audit.Info("lowercase")
+	}
+	trace := telemetry.New()
+	trace.Info("lowercase")
+	audit.With().Info("lowercase")
+}
+`
+	checkReports(t, "logging-capitalization", source, 3)
+	checkReports(t, "logging-nil-check", source, 1)
+}
+
+func TestAuditCases(t *testing.T) {
+	for _, tc := range []struct {
+		rule, source string
+		count        int
+	}{
+		{"logging-capitalization", "tb.Fatal(\"lower\");c.Login(\"name\",\"secret\");Logout(\"user\");logger.Trace(\"lower\");logger.InfoContext(ctx,\"lower\")", 2},
+		{"logging-field-casing", "logger.Info(\"Msg\",log.Uint8(\"badKey\",v))", 1},
+		{"logging-efficiency", "logger.Info(\"Msg\",log.Duration(\"d\",time.Duration(n)),log.Int(\"m\",min(1,2)))", 0},
+	} {
+		t.Run(tc.rule, func(t *testing.T) {
+			checkReports(t, tc.rule, "package demo\nfunc run(){\n"+tc.source+"\n}", tc.count)
+		})
+	}
+}
+
+func checkReports(t *testing.T, rule, source string, count int) {
+	t.Helper()
+	name := "sample.go"
+	file := writeSource(t, t.TempDir(), name, source)
+	cfg := linterconfig.DefaultConfig()
+	cfg.Severity = "info"
+	cfg.Rules = []string{rule}
+	reports, err := New(cfg, rules.NewRegistry()).AnalyzeFiles([]string{file})
+	assert.NoError(t, err)
+	assert.Len(t, reports, count, source)
+}

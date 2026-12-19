@@ -19,8 +19,21 @@ func loggerCall(receiver, method string) *ast.CallExpr {
 }
 
 func TestIsLoggerMethod(t *testing.T) {
-	for _, method := range []string{"Debug", "Info", "Warn", "Error", "Fatal", "Panic",
-		"Debugf", "Infof", "Warnf", "Errorf", "Fatalf", "Panicf"} {
+	for _, method := range []string{
+		"Debug",
+		"Info",
+		"Warn",
+		"Error",
+		"Fatal",
+		"Trace",
+		"TraceContext",
+		"DebugContext",
+		"InfoContext",
+		"WarnContext",
+		"ErrorContext",
+		"FatalContext",
+		"Log",
+	} {
 		assert.True(t, IsLoggerMethod(loggerCall("logger", method)), method)
 	}
 
@@ -97,7 +110,7 @@ func TestGetLogCallInfo(t *testing.T) {
 
 func TestIsLogFieldCall(t *testing.T) {
 	for _, method := range []string{"String", "Int", "Int64", "Uint", "Uint64", "Float64",
-		"Bool", "Duration", "Time", "Error", "Stringer", "Hex", "Type", "StringFunc", "IntFunc"} {
+		"Bool", "Duration", "Time", "Err", "Object", "Strings", "Float32", "Int8", "Int16", "Int32", "Uint8", "Uint16", "Uint32", "StringerFunc", "Int64Func", "Float64Func", "BoolFunc", "DurationFunc", "Stringer", "Hex", "Type", "StringFunc", "IntFunc"} {
 		call := &ast.CallExpr{
 			Fun: &ast.SelectorExpr{
 				X:   &ast.Ident{Name: "log"},
@@ -131,23 +144,6 @@ func TestIsSnakeCase(t *testing.T) {
 	}
 	for _, tt := range tests {
 		assert.Equal(t, tt.want, IsSnakeCase(tt.input), tt.input)
-	}
-}
-
-func TestToSnakeCase(t *testing.T) {
-	tests := []struct {
-		input string
-		want  string
-	}{
-		{"", ""},
-		{"foo", "foo"},
-		{"fooBar", "foo_bar"},
-		{"FooBar", "foo_bar"},
-		{"HTTPServer", "h_t_t_p_server"},
-		{"myFieldName", "my_field_name"},
-	}
-	for _, tt := range tests {
-		assert.Equal(t, tt.want, ToSnakeCase(tt.input), tt.input)
 	}
 }
 
@@ -267,4 +263,19 @@ func parseOnlyCall(t *testing.T, code string) *ast.CallExpr {
 	assert.NotNil(t, call)
 
 	return call
+}
+
+func TestLoggerArguments(t *testing.T) {
+	for _, tc := range []struct {
+		method string
+		index  int
+	}{{"Trace", 0}, {"InfoContext", 1}, {"Log", 2}} {
+		info, ok := GetLogCallInfo(loggerCall("logger", tc.method))
+		assert.True(t, ok)
+		assert.Equal(t, tc.index, info.MessageArgIndex)
+		assert.Equal(t, tc.index+1, info.FieldStartIndex)
+	}
+	assert.False(t, IsLogFieldCall(loggerCall("log", "Error")))
+	assert.False(t, IsLoggerMethod(loggerCall("tb", "Fatal")))
+	assert.False(t, IsLoggerMethod(loggerCall("logger", "Panic")))
 }

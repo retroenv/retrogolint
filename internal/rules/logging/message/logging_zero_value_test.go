@@ -146,3 +146,7 @@ func main() {
 		})
 	}
 }
+
+func TestZeroValueRecommendation(t *testing.T) {
+	assert.Equal(t, "Prefer nil to &log.Logger{} for a disabled logger", NewLoggingZeroValueRule().Description())
+}

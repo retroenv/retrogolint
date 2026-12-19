@@ -4,6 +4,7 @@ package loggingperformance
 import (
 	"go/ast"
 	"go/token"
+	"go/types"
 
 	"github.com/retroenv/retrogolint/internal/rules/api"
 	"github.com/retroenv/retrogolint/internal/violation"
@@ -41,17 +42,7 @@ func (r *LoggingEfficiencyRule) Category() string {
 func (r *LoggingEfficiencyRule) Check(fset *token.FileSet, file *ast.File) []violation.Violation {
 	var violations []violation.Violation
 
-	ast.Inspect(file, func(n ast.Node) bool {
-		call, ok := n.(*ast.CallExpr)
-		if !ok {
-			return true
-		}
-
-		logCall, ok := api.GetLogCallInfo(call)
-		if !ok {
-			return true
-		}
-
+	api.NewLogCallMatcher(file).Inspect(file, func(call *ast.CallExpr, logCall api.LogCallInfo) {
 		for i := logCall.FieldStartIndex; i < len(call.Args); i++ {
 			fieldCall, ok := call.Args[i].(*ast.CallExpr)
 			if !ok {
@@ -86,8 +77,6 @@ func (r *LoggingEfficiencyRule) Check(fset *token.FileSet, file *ast.File) []vio
 				Severity: r.Severity(),
 			})
 		}
-
-		return true
 	})
 
 	return violations
@@ -101,7 +90,7 @@ func (r *LoggingEfficiencyRule) isLazyEvaluation(call *ast.CallExpr) bool {
 	}
 
 	switch sel.Sel.Name {
-	case "StringFunc", "StringerFunc", "IntFunc", "Int64Func", "UintFunc", "Uint64Func", "Float64Func", "BoolFunc", "DurationFunc":
+	case "StringFunc", "StringerFunc", "IntFunc", "Int64Func", "Float64Func", "BoolFunc", "DurationFunc":
 		return true
 	}
 
@@ -109,18 +98,18 @@ func (r *LoggingEfficiencyRule) isLazyEvaluation(call *ast.CallExpr) bool {
 }
 
 func (r *LoggingEfficiencyRule) isBuiltinCall(call *ast.CallExpr) bool {
-	ident, ok := call.Fun.(*ast.Ident)
-	if !ok {
-		return false
+	switch fun := ast.Unparen(call.Fun).(type) {
+	case *ast.Ident:
+		if fun.Obj != nil {
+			return fun.Obj.Kind == ast.Typ
+		}
+		return types.Universe.Lookup(fun.Name) != nil
+
+	case *ast.SelectorExpr:
+		return api.ExprToString(fun) == "time.Duration"
+	case *ast.ArrayType, *ast.MapType, *ast.StructType, *ast.ChanType, *ast.InterfaceType:
+		return true
 	}
 
-	switch ident.Name {
-	case "len", "cap",
-		"bool", "byte", "complex64", "complex128", "error", "float32", "float64",
-		"int", "int8", "int16", "int32", "int64", "rune", "string",
-		"uint", "uint8", "uint16", "uint32", "uint64", "uintptr":
-		return true
-	default:
-		return false
-	}
+	return false
 }

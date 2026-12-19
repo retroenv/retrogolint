@@ -56,6 +56,7 @@ func (r *LoggingSpecializedFieldRule) Check(fset *token.FileSet, file *ast.File)
 
 	_, _ = conf.Check("", fset, []*ast.File{file}, info)
 
+	matcher := api.NewLogCallMatcher(file)
 	for _, decl := range file.Decls {
 		fn, ok := decl.(*ast.FuncDecl)
 		if !ok || fn.Body == nil {
@@ -64,17 +65,7 @@ func (r *LoggingSpecializedFieldRule) Check(fset *token.FileSet, file *ast.File)
 
 		typedIdents := r.collectTypedIdents(fn)
 
-		ast.Inspect(fn.Body, func(node ast.Node) bool {
-			call, ok := node.(*ast.CallExpr)
-			if !ok {
-				return true
-			}
-
-			logCall, ok := api.GetLogCallInfo(call)
-			if !ok {
-				return true
-			}
-
+		matcher.Inspect(fn.Body, func(call *ast.CallExpr, logCall api.LogCallInfo) {
 			for i := logCall.FieldStartIndex; i < len(call.Args); i++ {
 				fieldCall, ok := call.Args[i].(*ast.CallExpr)
 				if !ok || !api.IsLogFieldCall(fieldCall) {
@@ -85,8 +76,6 @@ func (r *LoggingSpecializedFieldRule) Check(fset *token.FileSet, file *ast.File)
 					violations = append(violations, *violation)
 				}
 			}
-
-			return true
 		})
 	}
 
@@ -150,7 +139,7 @@ func (r *LoggingSpecializedFieldRule) checkField(fset *token.FileSet, call *ast.
 		return nil
 	}
 
-	value := unwrapParen(call.Args[1])
+	value := ast.Unparen(call.Args[1])
 	convCall, ok := value.(*ast.CallExpr)
 	if !ok || len(convCall.Args) != 1 {
 		return nil
@@ -161,7 +150,7 @@ func (r *LoggingSpecializedFieldRule) checkField(fset *token.FileSet, call *ast.
 		return nil
 	}
 
-	operand := unwrapParen(convCall.Args[0])
+	operand := ast.Unparen(convCall.Args[0])
 	operandType := r.resolveOperandType(info, operand, typedIdents)
 
 	if operandType == "" {
@@ -296,17 +285,4 @@ func unwrapTypeName(expr ast.Expr) string {
 	}
 
 	return ""
-}
-
-func unwrapParen(expr ast.Expr) ast.Expr {
-	for {
-		paren, ok := expr.(*ast.ParenExpr)
-		if !ok {
-			break
-		}
-
-		expr = paren.X
-	}
-
-	return expr
 }

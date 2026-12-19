@@ -43,29 +43,19 @@ func (r *LoggingCapitalizationRule) Category() string {
 func (r *LoggingCapitalizationRule) Check(fset *token.FileSet, file *ast.File) []violation.Violation {
 	var violations []violation.Violation
 
-	ast.Inspect(file, func(n ast.Node) bool {
-		call, ok := n.(*ast.CallExpr)
-		if !ok {
-			return true
-		}
-
-		logCall, ok := api.GetLogCallInfo(call)
-		if !ok {
-			return true
-		}
-
+	api.NewLogCallMatcher(file).Inspect(file, func(call *ast.CallExpr, logCall api.LogCallInfo) {
 		if logCall.MessageArgIndex == api.NoLogArgument || logCall.MessageArgIndex >= len(call.Args) {
-			return true
+			return
 		}
 
 		messageArg := call.Args[logCall.MessageArgIndex]
 		message, ok := api.ExtractStringLiteral(messageArg)
 		if !ok {
-			return true
+			return
 		}
 
 		if message == "" {
-			return true
+			return
 		}
 
 		firstRune, _ := utf8.DecodeRuneInString(message)
@@ -80,8 +70,6 @@ func (r *LoggingCapitalizationRule) Check(fset *token.FileSet, file *ast.File) [
 				Severity: r.Severity(),
 			})
 		}
-
-		return true
 	})
 
 	return violations

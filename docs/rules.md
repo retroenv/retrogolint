@@ -264,7 +264,7 @@ the values of a set in a stable order.
 | `logging-nil-check` | warning | Unnecessary nil checks before logger calls |
 | `logging-specialized-field` | warning | `log.Int()` or `log.Uint()` with a cast value that has its own field type, such as `log.Uint16()` |
 | `logging-type-formatting` | warning | `fmt.Sprintf("%T", ...)` where `log.Type()` is preferred |
-| `logging-zero-value` | warning | Unsafe `&log.Logger{}` zero-value construction |
+| `logging-zero-value` | warning | Prefer `nil` for a disabled logger. Both `nil` and `&log.Logger{}` accept log calls. |
 
 Examples:
 

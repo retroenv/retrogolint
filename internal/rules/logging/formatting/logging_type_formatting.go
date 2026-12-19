@@ -40,17 +40,7 @@ func (r *LoggingTypeFormattingRule) Category() string {
 func (r *LoggingTypeFormattingRule) Check(fset *token.FileSet, file *ast.File) []violation.Violation {
 	var violations []violation.Violation
 
-	ast.Inspect(file, func(n ast.Node) bool {
-		call, ok := n.(*ast.CallExpr)
-		if !ok {
-			return true
-		}
-
-		logCall, ok := api.GetLogCallInfo(call)
-		if !ok {
-			return true
-		}
-
+	api.NewLogCallMatcher(file).Inspect(file, func(call *ast.CallExpr, logCall api.LogCallInfo) {
 		for i := logCall.FieldStartIndex; i < len(call.Args); i++ {
 			fieldCall, ok := call.Args[i].(*ast.CallExpr)
 			if !ok {
@@ -68,8 +58,6 @@ func (r *LoggingTypeFormattingRule) Check(fset *token.FileSet, file *ast.File) [
 				})
 			}
 		}
-
-		return true
 	})
 
 	return violations

@@ -39,6 +39,7 @@ func (r *LoggingNilCheckRule) Category() string {
 // Check analyzes a file for violations.
 func (r *LoggingNilCheckRule) Check(fset *token.FileSet, file *ast.File) []violation.Violation {
 	var violations []violation.Violation
+	matcher := api.NewLogCallMatcher(file)
 
 	ast.Inspect(file, func(n ast.Node) bool {
 		ifStmt, ok := n.(*ast.IfStmt)
@@ -56,7 +57,7 @@ func (r *LoggingNilCheckRule) Check(fset *token.FileSet, file *ast.File) []viola
 			return true
 		}
 
-		if r.bodyContainsOnlyLoggerCalls(ifStmt.Body, loggerExpr) {
+		if r.bodyContainsOnlyLoggerCalls(ifStmt.Body, loggerExpr, matcher) {
 			pos := fset.Position(ifStmt.Pos())
 
 			violations = append(violations, violation.Violation{
@@ -96,7 +97,9 @@ func (r *LoggingNilCheckRule) getLoggerNilCheckExpr(cond ast.Expr) string {
 }
 
 // bodyContainsOnlyLoggerCalls checks if the block contains only logger method calls on the specified expression string.
-func (r *LoggingNilCheckRule) bodyContainsOnlyLoggerCalls(block *ast.BlockStmt, loggerExpr string) bool {
+func (r *LoggingNilCheckRule) bodyContainsOnlyLoggerCalls(block *ast.BlockStmt, loggerExpr string,
+	matcher api.LogCallMatcher) bool {
+
 	if block == nil || len(block.List) == 0 {
 		return false
 	}
@@ -121,7 +124,7 @@ func (r *LoggingNilCheckRule) bodyContainsOnlyLoggerCalls(block *ast.BlockStmt, 
 			return false
 		}
 
-		if !api.IsLoggerMethod(call) {
+		if !matcher.IsLoggerMethod(call) {
 			return false
 		}
 	}

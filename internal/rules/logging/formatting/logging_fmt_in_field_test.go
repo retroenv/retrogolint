@@ -29,7 +29,7 @@ func test(logger Logger, val any) {
 	logger.Info("Test", log.String("value", fmt.Sprintf("%v", val)))
 }`,
 			wantViolations:  1,
-			wantMsgContains: []string{"Sprintf", "log.Any()"},
+			wantMsgContains: []string{"Sprintf", "log.Object()"},
 		},
 		{
 			name: "fmt.Sprintf with %s in log.String",
@@ -94,7 +94,7 @@ func test(logger Logger, ptr *int) {
 	logger.Info("Test", log.String("ptr", fmt.Sprintf("%p", ptr)))
 }`,
 			wantViolations:  1,
-			wantMsgContains: []string{"Sprintf", "log.Uintptr()"},
+			wantMsgContains: []string{"Sprintf", "log.Object()"},
 		},
 		{
 			name: "fmt.Sprintf with %f in log.String",
@@ -146,7 +146,7 @@ func test(logger Logger, val any) {
 	logger.Info("Test", log.String("value", fmt.Sprint(val)))
 }`,
 			wantViolations:  1,
-			wantMsgContains: []string{"Sprint", "log.Any()"},
+			wantMsgContains: []string{"Sprint", "log.Object()"},
 		},
 		{
 			name: "fmt.Sprintln in log.String",
@@ -159,7 +159,7 @@ func test(logger Logger, val any) {
 	logger.Info("Test", log.String("value", fmt.Sprintln(val)))
 }`,
 			wantViolations:  1,
-			wantMsgContains: []string{"Sprintln", "log.Any()"},
+			wantMsgContains: []string{"Sprintln", "log.Object()"},
 		},
 		{
 			name: "fmt.Sprintf in log.Int",

@@ -39,31 +39,6 @@ func TestIsSnakeCase(t *testing.T) {
 	}
 }
 
-func TestToSnakeCase(t *testing.T) {
-	tests := []struct {
-		name  string
-		input string
-		want  string
-	}{
-		{"already snake_case", "test_name", "test_name"},
-		{"camelCase", "testName", "test_name"},
-		{"PascalCase", "TestName", "test_name"},
-		{"multiple capitals", "testHTTPServer", "test_h_t_t_p_server"},
-		{"consecutive capitals", "HTTPServer", "h_t_t_p_server"},
-		{"single letter", "a", "a"},
-		{"uppercase letter", "A", "a"},
-		{"with numbers", "test123Name", "test123_name"},
-		{"starts with number", "5test", "5test"},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got := api.ToSnakeCase(tt.input)
-			assert.Equal(t, tt.want, got)
-		})
-	}
-}
-
 func TestExtractStringLiteral(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -154,7 +129,7 @@ func TestIsLoggerMethod(t *testing.T) {
 		{
 			name: "Infof method",
 			code: `package test; func test(l Logger) { l.Infof("test %s", "msg") }`,
-			want: true,
+			want: false,
 		},
 		{
 			name: "non-logger method",

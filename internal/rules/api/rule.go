@@ -70,62 +70,6 @@ type FileRule interface {
 	CheckFile(path string, content []byte) []violation.Violation
 }
 
-// IsLoggerMethod checks if a call expression is a logger method call.
-func IsLoggerMethod(call *ast.CallExpr) bool {
-	sel, ok := call.Fun.(*ast.SelectorExpr)
-	if !ok {
-		return false
-	}
-
-	if ident, ok := sel.X.(*ast.Ident); ok {
-		switch ident.Name {
-		case "fmt", "errors", "log", "t", "b":
-			return false
-		}
-	}
-
-	switch sel.Sel.Name {
-	case "Debug", "Info", "Warn", "Error", "Fatal", "Panic",
-		"Debugf", "Infof", "Warnf", "Errorf", "Fatalf", "Panicf":
-		return true
-	}
-
-	return false
-}
-
-// GetLogCallInfo identifies direct logger calls and wrapper calls that carry log fields.
-func GetLogCallInfo(call *ast.CallExpr) (LogCallInfo, bool) {
-	if IsLoggerMethod(call) {
-		return LogCallInfo{
-			MessageArgIndex: 0,
-			FieldStartIndex: 1,
-		}, true
-	}
-
-	fieldStartIndex := FirstLogFieldArgIndex(call.Args)
-	if fieldStartIndex != NoLogArgument {
-		return LogCallInfo{
-			MessageArgIndex: findLogMessageArgIndex(call.Args[:fieldStartIndex]),
-			FieldStartIndex: fieldStartIndex,
-		}, true
-	}
-
-	if isLikelyLogWrapperCall(call) {
-		messageArgIndex := findLogMessageArgIndex(call.Args)
-		if messageArgIndex != NoLogArgument {
-			return LogCallInfo{
-				MessageArgIndex: messageArgIndex,
-				FieldStartIndex: len(call.Args),
-			}, true
-		}
-	}
-
-	return LogCallInfo{
-		MessageArgIndex: NoLogArgument,
-		FieldStartIndex: NoLogArgument,
-	}, false
-}
-
 // FirstLogFieldArgIndex returns the first argument that looks like a structured log field.
 func FirstLogFieldArgIndex(args []ast.Expr) int {
 	for i, arg := range args {
@@ -152,7 +96,7 @@ func IsLogFieldCall(call *ast.CallExpr) bool {
 
 	switch sel.Sel.Name {
 	case LogFieldTypeString, "Int", "Int64", "Uint", "Uint64", "Float64", "Bool",
-		"Duration", "Time", "Error", "Stringer", "Hex", "Type",
+		"Duration", "Time", "Err", "Object", "Strings", "Float32", "Int8", "Int16", "Int32", "Uint8", "Uint16", "Uint32", "Stringer", "Hex", "Type",
 		"StringFunc", "StringerFunc", "IntFunc", "Int64Func", "Float64Func", "BoolFunc", "DurationFunc":
 		return true
 	}
@@ -192,30 +136,6 @@ func IsSnakeCase(s string) bool {
 	}
 
 	return true
-}
-
-// ToSnakeCase converts a string to snake_case.
-func ToSnakeCase(s string) string {
-	if s == "" {
-		return s
-	}
-
-	var result strings.Builder
-	result.Grow(len(s) + 5)
-
-	for i, r := range s {
-		if r >= 'A' && r <= 'Z' {
-			if i > 0 {
-				result.WriteRune('_')
-			}
-
-			result.WriteRune(r + 32)
-		} else {
-			result.WriteRune(r)
-		}
-	}
-
-	return result.String()
 }
 
 // IsLogStringCall checks if a call is to log.String().
@@ -327,7 +247,8 @@ func isLogMessageArg(expr ast.Expr) bool {
 
 func isLikelyLogWrapperCall(call *ast.CallExpr) bool {
 	name := callName(call)
-	return strings.HasPrefix(name, "Log")
+	suffix, ok := strings.CutPrefix(name, "Log")
+	return ok && ast.IsExported(suffix)
 }
 
 func callName(call *ast.CallExpr) string {

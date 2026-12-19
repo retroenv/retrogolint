@@ -41,17 +41,7 @@ func (r *LoggingHexCastRule) Category() string {
 func (r *LoggingHexCastRule) Check(fset *token.FileSet, file *ast.File) []violation.Violation {
 	var violations []violation.Violation
 
-	ast.Inspect(file, func(n ast.Node) bool {
-		call, ok := n.(*ast.CallExpr)
-		if !ok {
-			return true
-		}
-
-		logCall, ok := api.GetLogCallInfo(call)
-		if !ok {
-			return true
-		}
-
+	api.NewLogCallMatcher(file).Inspect(file, func(call *ast.CallExpr, logCall api.LogCallInfo) {
 		for i := logCall.FieldStartIndex; i < len(call.Args); i++ {
 			fieldCall, ok := call.Args[i].(*ast.CallExpr)
 			if !ok || !isLogHexCall(fieldCall) {
@@ -68,8 +58,6 @@ func (r *LoggingHexCastRule) Check(fset *token.FileSet, file *ast.File) []violat
 				})
 			}
 		}
-
-		return true
 	})
 
 	return violations
@@ -80,13 +68,13 @@ func (r *LoggingHexCastRule) hasUnnecessaryWidening(call *ast.CallExpr) bool {
 		return false
 	}
 
-	val := unwrapExpr(call.Args[1])
+	val := unwrapHexOperand(call.Args[1])
 	target, ok := val.(*ast.CallExpr)
 	if !ok || !isUint64Conversion(target) || len(target.Args) == 0 {
 		return false
 	}
 
-	inner := unwrapExpr(target.Args[0])
+	inner := unwrapHexOperand(target.Args[0])
 	innerCall, ok := inner.(*ast.CallExpr)
 	if !ok {
 		return false
@@ -114,24 +102,6 @@ func isUnsignedConversion(call *ast.CallExpr) bool {
 	}
 }
 
-func unwrapExpr(expr ast.Expr) ast.Expr {
-	for {
-		switch e := expr.(type) {
-		case *ast.ParenExpr:
-			expr = e.X
-			continue
-
-		case *ast.StarExpr:
-			expr = e.X
-			continue
-		}
-
-		break
-	}
-
-	return expr
-}
-
 func isLogHexCall(call *ast.CallExpr) bool {
 	sel, ok := call.Fun.(*ast.SelectorExpr)
 	if !ok || sel.Sel.Name != "Hex" {
@@ -143,4 +113,15 @@ func isLogHexCall(call *ast.CallExpr) bool {
 	}
 
 	return false
+}
+
+func unwrapHexOperand(expr ast.Expr) ast.Expr {
+	for {
+		expr = ast.Unparen(expr)
+		pointer, ok := expr.(*ast.StarExpr)
+		if !ok {
+			return expr
+		}
+		expr = pointer.X
+	}
 }
