@@ -83,3 +83,20 @@ func TestSetSortRule_Properties(t *testing.T) {
 	assert.Equal(t, api.CategoryCollections, rule.Category())
 	assert.Equal(t, violation.SeverityWarning, rule.Severity())
 }
+
+func TestSetLoopSources(t *testing.T) {
+	for _, typ := range []string{"map[string]int", "[]string", "int", "set.Set[string]"} {
+		for _, sortCall := range []string{"sort.Strings(keys)", "slices.SortFunc(keys,cmp.Compare)", "slices.Sort(keys)"} {
+			code := "package demo\nimport \"github.com/retroenv/retrogolib/set\"\nfunc run(items " + typ + "){for k:=range items{keys=append(keys,k)};" + sortCall + ";for k:=range items{if k==key{return}}}"
+			fset := token.NewFileSet()
+			file, err := parser.ParseFile(fset, "demo.go", code, 0)
+			assert.NoError(t, err)
+			count := 0
+			if typ == "set.Set[string]" {
+				count = 1
+			}
+			assert.Len(t, NewSetSortRule().Check(fset, file), count, code)
+			assert.Len(t, NewSetMembershipRule().Check(fset, file), count, code)
+		}
+	}
+}

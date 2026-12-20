@@ -57,7 +57,7 @@ func (r *SetProjectionRule) Check(fset *token.FileSet, file *ast.File) []violati
 		}
 
 		selector := call.Fun.(*ast.SelectorExpr)
-		if !source.isReceiver(selector.X, set.New[types.Object]()) {
+		if !source.isSet(selector.X) {
 			return true
 		}
 
@@ -121,6 +121,10 @@ func newSetProjectionSource(fset *token.FileSet, file *ast.File) *setProjectionS
 	})
 
 	return source
+}
+
+func (source *setProjectionSource) isSet(expr ast.Expr) bool {
+	return source.isReceiver(expr, set.New[types.Object]())
 }
 
 // isReceiver requires a set declaration or constructor in this file.

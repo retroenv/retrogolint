@@ -42,11 +42,12 @@ func (r *SetMembershipRule) Check(fset *token.FileSet, file *ast.File) []violati
 		return nil
 	}
 
+	source := newSetProjectionSource(fset, file)
 	var violations []violation.Violation
 
 	ast.Inspect(file, func(n ast.Node) bool {
 		rangeStmt, ok := n.(*ast.RangeStmt)
-		if !ok || !isMembershipScan(rangeStmt) {
+		if !ok || !isMembershipScan(rangeStmt) || !source.isSet(rangeStmt.X) {
 			return true
 		}
 

@@ -42,6 +42,7 @@ func (r *SetSortRule) Check(fset *token.FileSet, file *ast.File) []violation.Vio
 		return nil
 	}
 
+	source := newSetProjectionSource(fset, file)
 	var violations []violation.Violation
 
 	ast.Inspect(file, func(n ast.Node) bool {
@@ -52,18 +53,22 @@ func (r *SetSortRule) Check(fset *token.FileSet, file *ast.File) []violation.Vio
 
 		for index := range len(block.List) - 1 {
 			rangeStmt, ok := block.List[index].(*ast.RangeStmt)
-			if !ok || !isSetCollectionLoop(rangeStmt) {
+			if !ok || !isSetCollectionLoop(rangeStmt) || !source.isSet(rangeStmt.X) {
 				continue
 			}
 
 			sliceName, ok := appendedSliceName(rangeStmt)
-			if !ok || !sortsSlice(block.List[index+1], sliceName) {
+			if !ok {
+				continue
+			}
+			helper := sortedHelper(block.List[index+1], sliceName)
+			if helper == "" {
 				continue
 			}
 
 			violations = append(violations, violation.Violation{
 				Rule:     r.Name(),
-				Message:  "Use set.Sorted instead of manually collecting and sorting set values",
+				Message:  "Use " + helper + " instead of manually collecting and sorting set values",
 				Position: fset.Position(rangeStmt.Pos()),
 				Severity: r.Severity(),
 			})
@@ -137,23 +142,33 @@ func isAppendCall(call *ast.CallExpr) bool {
 	return ok && ident.Name == "append"
 }
 
-func sortsSlice(statement ast.Stmt, sliceName string) bool {
+func sortedHelper(statement ast.Stmt, sliceName string) string {
 	expression, ok := statement.(*ast.ExprStmt)
 	if !ok {
-		return false
+		return ""
 	}
 
 	call, ok := expression.X.(*ast.CallExpr)
-	if !ok || len(call.Args) != 1 {
-		return false
-	}
-
-	selector, ok := call.Fun.(*ast.SelectorExpr)
-	if !ok || selector.Sel.Name != "Sort" {
-		return false
+	if !ok || len(call.Args) == 0 {
+		return ""
 	}
 
 	ident, ok := call.Args[0].(*ast.Ident)
+	if !ok || ident.Name != sliceName {
+		return ""
+	}
 
-	return ok && ident.Name == sliceName
+	switch api.ExprToString(call.Fun) {
+	case "sort.Strings", "sort.Ints", "sort.Float64s", "slices.Sort", "sort.Sort":
+		if len(call.Args) == 1 {
+			return "set.Sorted"
+		}
+
+	case "slices.SortFunc":
+		if len(call.Args) == 2 {
+			return "set.SortedFunc"
+		}
+	}
+
+	return ""
 }
