@@ -56,7 +56,7 @@ func (r *TableStructureRule) CheckFile(path string, content []byte) []violation.
 
 	for i := 0; i < len(lines); {
 		if marker := fenceMarker(lines[i]); marker != "" {
-			fence = toggleFence(fence, marker)
+			fence = toggleFence(fence, marker, lines[i])
 			i++
 			continue
 		}
@@ -145,26 +145,28 @@ func fenceMarker(line string) string {
 		return ""
 	}
 
-	if strings.HasPrefix(trimmed, "```") {
-		return "```"
+	if len(trimmed) < 3 || (trimmed[0] != 96 && trimmed[0] != '~') {
+		return ""
 	}
-	if strings.HasPrefix(trimmed, "~~~") {
-		return "~~~"
+	size := len(trimmed) - len(strings.TrimLeft(trimmed, trimmed[:1]))
+	if size < 3 {
+		return ""
 	}
-
-	return ""
+	return trimmed[:size]
 }
 
-// toggleFence opens a code fence or closes the fence that matches the marker.
-func toggleFence(fence, marker string) string {
-	switch fence {
-	case "":
-		return marker
-	case marker:
-		return ""
-	default:
+func toggleFence(fence, marker, line string) string {
+	rest := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(line), marker))
+	if fence != "" {
+		if strings.HasPrefix(marker, fence) && rest == "" {
+			return ""
+		}
 		return fence
 	}
+	if marker[0] == 96 && strings.ContainsRune(rest, 96) {
+		return ""
+	}
+	return marker
 }
 
 // isTableRow reports whether the line can start a markdown table row.

@@ -134,3 +134,10 @@ func TestTableStructureRule_CheckFile(t *testing.T) {
 		})
 	}
 }
+
+func TestFenceBoundaries(t *testing.T) {
+	table := "| A | B |\n| --- | --- |\n| x |\n"
+	for _, content := range []string{"```go``` is a tag\n" + table, "````\n```\n" + table + "````\n" + table, "~~~\n~~~go\n" + table + "~~~~\n" + table} {
+		assert.Len(t, NewTableStructureRule().CheckFile("test.md", []byte(content)), 1)
+	}
+}
