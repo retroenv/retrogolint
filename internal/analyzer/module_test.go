@@ -68,6 +68,7 @@ func TestAuditCases(t *testing.T) {
 		{"logging-capitalization", "tb.Fatal(\"lower\");c.Login(\"name\",\"secret\");Logout(\"user\");logger.Trace(\"lower\");logger.InfoContext(ctx,\"lower\")", 2},
 		{"logging-field-casing", "logger.Info(\"Msg\",log.Uint8(\"badKey\",v))", 1},
 		{"logging-efficiency", "logger.Info(\"Msg\",log.Duration(\"d\",time.Duration(n)),log.Int(\"m\",min(1,2)))", 0},
+		{"assert-usage", "if err!=nil{s.logger.Error(\"failed\")}", 0},
 	} {
 		t.Run(tc.rule, func(t *testing.T) {
 			checkReports(t, tc.rule, "package demo\nfunc run(){\n"+tc.source+"\n}", tc.count)
@@ -78,6 +79,9 @@ func TestAuditCases(t *testing.T) {
 func checkReports(t *testing.T, rule, source string, count int) {
 	t.Helper()
 	name := "sample.go"
+	if rule == "assert-usage" {
+		name = "sample_test.go"
+	}
 	file := writeSource(t, t.TempDir(), name, source)
 	cfg := linterconfig.DefaultConfig()
 	cfg.Severity = "info"

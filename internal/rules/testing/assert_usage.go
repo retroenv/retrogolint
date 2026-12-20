@@ -399,10 +399,8 @@ func (r *AssertUsageRule) isTestFailure(stmt ast.Stmt) bool {
 		return false
 	}
 
-	if ident, ok := sel.X.(*ast.Ident); ok {
-		if ident.Name != "t" && ident.Name != "b" {
-			return false
-		}
+	if !isTestReceiver(sel.X) {
+		return false
 	}
 
 	method := sel.Sel.Name
@@ -507,4 +505,29 @@ func isNilIdent(expr ast.Expr) bool {
 func isLenCall(call *ast.CallExpr) bool {
 	ident, ok := call.Fun.(*ast.Ident)
 	return ok && ident.Name == "len" && len(call.Args) == 1
+}
+
+func isTestReceiver(expr ast.Expr) bool {
+	switch recv := expr.(type) {
+	case *ast.Ident:
+		if recv.Name != "t" && recv.Name != "b" {
+			return false
+		}
+
+	case *ast.SelectorExpr:
+		if recv.Sel.Name != "t" && recv.Sel.Name != "b" {
+			return false
+		}
+
+	case *ast.CallExpr:
+		accessor, ok := recv.Fun.(*ast.SelectorExpr)
+		if !ok || accessor.Sel.Name != "T" || len(recv.Args) != 0 {
+			return false
+		}
+
+	default:
+		return false
+	}
+
+	return true
 }
