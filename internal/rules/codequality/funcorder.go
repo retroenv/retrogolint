@@ -5,6 +5,7 @@ import (
 	"go/ast"
 	"go/token"
 	"path/filepath"
+	"slices"
 	"unicode"
 
 	"github.com/retroenv/retrogolib/set"
@@ -144,7 +145,7 @@ func (r *FuncOrderRule) checkDependencyOrdering(fset *token.FileSet, decls []dec
 			if !ok || !isUnexportedType(depDecl.typ) {
 				continue
 			}
-			if depDecl.pos > decl.pos && r.exportedTypeUsesDependency(decl, depName, decls) {
+			if depDecl.pos > decl.pos {
 				pos := fset.Position(depDecl.pos)
 				violations = append(violations, violation.Violation{
 					Rule:     r.Name(),
@@ -456,25 +457,22 @@ func isUnexportedType(typeSpec *ast.TypeSpec) bool {
 }
 
 func typeReferencesIdent(expr ast.Expr, ident string) bool {
-	found := false
-	ast.Inspect(expr, func(node ast.Node) bool {
-		id, ok := node.(*ast.Ident)
-		if !ok {
-			return true
-		}
-		if id.Name == ident {
-			found = true
-			return false
-		}
-
-		return true
-	})
-	return found
+	return slices.Contains(referencedTypeNames(expr), ident)
 }
 
 func referencedTypeNames(expr ast.Expr) []string {
 	seen := set.New[string]()
-	ast.Inspect(expr, func(node ast.Node) bool {
+	var visit func(ast.Node) bool
+	visit = func(node ast.Node) bool {
+		switch n := node.(type) {
+		case *ast.Field:
+			ast.Inspect(n.Type, visit)
+			return false
+
+		case *ast.SelectorExpr:
+			return false
+		}
+
 		id, ok := node.(*ast.Ident)
 		if !ok {
 			return true
@@ -486,7 +484,8 @@ func referencedTypeNames(expr ast.Expr) []string {
 		seen.Add(id.Name)
 
 		return true
-	})
+	}
+	ast.Inspect(expr, visit)
 
 	return set.Sorted(seen)
 }

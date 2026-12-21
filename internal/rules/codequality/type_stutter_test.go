@@ -107,3 +107,24 @@ func TestTypeStutterRule_Metadata(t *testing.T) {
 	assert.Equal(t, "codequality-type-stutter", rule.Name())
 	assert.Equal(t, "codequality", rule.Category())
 }
+
+func TestStutterNames(t *testing.T) {
+	for _, code := range []string{
+		"package sha\ntype SHA256 int",
+		"package hash\ntype Hash32 int",
+		"package main\ntype MainResult int",
+		"package app\nfunc f(){type AppResult int}",
+	} {
+		fset := token.NewFileSet()
+		file, err := parser.ParseFile(fset, "file.go", code, 0)
+		assert.NoError(t, err)
+		assert.Len(t, NewTypeStutterRule().Check(fset, file), 0)
+	}
+	fset := token.NewFileSet()
+	file, err := parser.ParseFile(fset, "file.go", "package app\ntype AppResult int", 0)
+	assert.NoError(t, err)
+	reports := NewTypeStutterRule().Check(fset, file)
+	assert.Len(t, reports, 1)
+	assert.Equal(t, 2, reports[0].Position.Line)
+	assert.Equal(t, "type \"AppResult\" stutters the package name \"app\"; consider \"Result\"", reports[0].Message)
+}

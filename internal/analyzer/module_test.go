@@ -76,6 +76,10 @@ func TestAuditCases(t *testing.T) {
 	}
 }
 
+func TestLocalParameterTypes(t *testing.T) {
+	checkReports(t, "codequality-param-priority", "package demo\ntype Context struct{}\ntype Logger struct{}\nfunc Render(w io.Writer,c *Context,l *Logger){}", 0)
+}
+
 func checkReports(t *testing.T, rule, source string, count int) {
 	t.Helper()
 	name := "sample.go"

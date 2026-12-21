@@ -240,3 +240,23 @@ func TestReferencedTypeNamesAreSortedAndDeduplicated(t *testing.T) {
 
 	assert.Equal(t, []string{"aType", "zType"}, referencedTypeNames(expression))
 }
+
+func TestTypeDependencyNames(t *testing.T) {
+	for _, code := range []string{
+		"type Server struct{handler int}\ntype handler struct{}",
+		"const timeout time.Duration=5\ntype Duration int",
+		"type Server interface{handler(value int)}\ntype handler int",
+	} {
+		fset := token.NewFileSet()
+		file, err := parser.ParseFile(fset, "file.go", "package app\n"+code, 0)
+		assert.NoError(t, err)
+		assert.Len(t, NewFuncOrderRule().Check(fset, file), 0)
+	}
+	fset := token.NewFileSet()
+	file, err := parser.ParseFile(fset, "file.go", "package app\ntype handler struct{}\ntype Server struct{handler int}", 0)
+	assert.NoError(t, err)
+	reports := NewFuncOrderRule().Check(fset, file)
+	assert.Len(t, reports, 1)
+	assert.Equal(t, 3, reports[0].Position.Line)
+	assert.Equal(t, "Server (exported type) should come before unexported type", reports[0].Message)
+}

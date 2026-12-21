@@ -5,6 +5,7 @@ import (
 	"go/token"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/retroenv/retrogolint/internal/rules/api"
 	"github.com/retroenv/retrogolint/internal/violation"
@@ -47,13 +48,16 @@ func (r *TypeStutterRule) Check(fset *token.FileSet, file *ast.File) []violation
 	pkgName := file.Name.Name
 	// Strip _test suffix from external test packages.
 	pkgName = strings.TrimSuffix(pkgName, "_test")
-	if len(pkgName) < 2 {
+	if pkgName == "main" || len(pkgName) < 2 {
 		return violations
 	}
 
-	pkgLower := strings.ToLower(pkgName)
+	prefixLength := utf8.RuneCountInString(pkgName)
 
 	ast.Inspect(file, func(n ast.Node) bool {
+		if _, local := n.(*ast.BlockStmt); local {
+			return false
+		}
 		typeSpec, ok := n.(*ast.TypeSpec)
 		if !ok {
 			return true
@@ -64,22 +68,13 @@ func (r *TypeStutterRule) Check(fset *token.FileSet, file *ast.File) []violation
 			return true
 		}
 
-		if !strings.HasPrefix(strings.ToLower(typeName), pkgLower) {
+		runes := []rune(typeName)
+		if len(runes) <= prefixLength || !strings.EqualFold(string(runes[:prefixLength]), pkgName) {
 			return true
 		}
 
-		// There must be a non-empty suffix after the package-name prefix.
-		// A type named exactly after its package (e.g. Pipeline in package pipeline)
-		// is a common, accepted Go pattern and should not be flagged.
-		rest := typeName[len(pkgName):]
-		if rest == "" {
-			return true
-		}
-
-		// The character immediately after the package-name prefix must be
-		// uppercase or non-letter (a CamelCase word boundary), otherwise
-		// the match is coincidental (e.g. "Registered" in package "register").
-		if unicode.IsLower(rune(rest[0])) {
+		rest := string(runes[prefixLength:])
+		if !token.IsIdentifier(rest) || unicode.IsLower(runes[prefixLength]) {
 			return true
 		}
 

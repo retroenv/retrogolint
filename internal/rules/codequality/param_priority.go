@@ -1,4 +1,3 @@
-// Package codequality contains rules for code quality and organization.
 package codequality
 
 import (
@@ -123,7 +122,7 @@ func (c paramCategory) String() string {
 func classifyParam(field *ast.Field) paramCategory {
 	typeName := resolveTypeName(field.Type)
 
-	if typeName == "context.Context" || typeName == "Context" {
+	if typeName == "context.Context" {
 		return paramCategoryContext
 	}
 
@@ -163,8 +162,7 @@ func isLoggerType(typeName string) bool {
 		"zap.SugaredLogger",
 		"zerolog.Logger",
 		"logrus.Logger",
-		"logrus.Entry",
-		"Logger":
+		"logrus.Entry":
 		return true
 	}
 
