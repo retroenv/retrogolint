@@ -3,7 +3,6 @@ package codequality
 import (
 	"go/ast"
 	"go/token"
-	"sort"
 
 	"github.com/retroenv/retrogolint/internal/rules/api"
 	"github.com/retroenv/retrogolint/internal/violation"
@@ -164,10 +163,7 @@ func hasEmptyLine(fset *token.FileSet, file *ast.File, end, next token.Pos) bool
 	gapLines := nextLine - firstGapLine
 
 	commentLines := 0
-	first := sort.Search(len(file.Comments), func(i int) bool {
-		return file.Comments[i].Pos() > end
-	})
-	for _, group := range file.Comments[first:] {
+	for _, group := range commentsAfter(file, end) {
 		if group.End() > next {
 			break
 		}

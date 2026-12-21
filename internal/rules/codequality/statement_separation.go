@@ -116,7 +116,9 @@ func separationMessage(fset *token.FileSet, list []ast.Stmt, index int) string {
 
 // controlStatementName returns the keyword of an if, for, range, switch, or select statement.
 func controlStatementName(stmt ast.Stmt) (string, bool) {
-	switch stmt.(type) {
+	switch s := stmt.(type) {
+	case *ast.LabeledStmt:
+		return controlStatementName(s.Stmt)
 	case *ast.IfStmt:
 		return "if", true
 	case *ast.ForStmt:
@@ -136,6 +138,8 @@ func controlStatementName(stmt ast.Stmt) (string, bool) {
 // A fallthrough statement belongs to its case body and is not a branch statement here.
 func branchName(stmt ast.Stmt) (string, bool) {
 	switch s := stmt.(type) {
+	case *ast.LabeledStmt:
+		return branchName(s.Stmt)
 	case *ast.ReturnStmt:
 		return "return", true
 

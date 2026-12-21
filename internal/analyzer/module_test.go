@@ -69,6 +69,9 @@ func TestAuditCases(t *testing.T) {
 		{"logging-field-casing", "logger.Info(\"Msg\",log.Uint8(\"badKey\",v))", 1},
 		{"logging-efficiency", "logger.Info(\"Msg\",log.Duration(\"d\",time.Duration(n)),log.Int(\"m\",min(1,2)))", 0},
 		{"assert-usage", "if err!=nil{s.logger.Error(\"failed\")}", 0},
+		{"codequality-statement-separation", "loop: for {\nbreak loop\n}\nfinish()", 1},
+		{"codequality-statement-separation", "for {\nbreak\n}\nfinish()", 1},
+		{"codequality-statement-separation", "work()\nwork()\nwork()\ndone: return", 1},
 	} {
 		t.Run(tc.rule, func(t *testing.T) {
 			checkReports(t, tc.rule, "package demo\nfunc run(){\n"+tc.source+"\n}", tc.count)
