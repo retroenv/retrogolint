@@ -4,8 +4,8 @@ import (
 	"os"
 	"testing"
 
+	"github.com/retroenv/retrogolib/app/buildinfo"
 	"github.com/retroenv/retrogolib/assert"
-	"github.com/retroenv/retrogolib/buildinfo"
 )
 
 func TestPrintVersion(t *testing.T) {

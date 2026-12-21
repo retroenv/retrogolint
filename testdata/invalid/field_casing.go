@@ -1,6 +1,6 @@
 package testdata
 
-import "github.com/retroenv/retrogolib/log"
+import "github.com/retroenv/retrogolib/app/log"
 
 func exampleFieldCasing(logger *log.Logger) {
 	// Bad: camelCase field name. Use "file_name".

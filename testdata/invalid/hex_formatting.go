@@ -3,7 +3,7 @@ package testdata
 import (
 	"fmt"
 
-	"github.com/retroenv/retrogolib/log"
+	"github.com/retroenv/retrogolib/app/log"
 )
 
 func exampleHexFormatting(logger *log.Logger) {

@@ -9,7 +9,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/retroenv/retrogolib/buildinfo"
+	"github.com/retroenv/retrogolib/app/buildinfo"
 	"github.com/retroenv/retrogolib/cli"
 	"github.com/retroenv/retrogolib/set"
 	"github.com/retroenv/retrogolint/internal/linterconfig"

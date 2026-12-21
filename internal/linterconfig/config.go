@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/retroenv/retrogolib/config"
+	"github.com/retroenv/retrogolib/app/config"
 )
 
 const (

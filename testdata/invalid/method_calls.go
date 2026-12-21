@@ -3,7 +3,7 @@ package testdata
 import (
 	"net"
 
-	"github.com/retroenv/retrogolib/log"
+	"github.com/retroenv/retrogolib/app/log"
 )
 
 func exampleMethodCalls(logger *log.Logger) {

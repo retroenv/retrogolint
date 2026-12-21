@@ -45,7 +45,7 @@ func writeSource(t *testing.T, dir, name, source string) string {
 
 func TestLoggerWithCustomName(t *testing.T) {
 	source := `package demo
-import telemetry "github.com/retroenv/retrogolib/log"
+import telemetry "github.com/retroenv/retrogolib/app/log"
 
 func run(audit *telemetry.Logger) {
 	if audit != nil {

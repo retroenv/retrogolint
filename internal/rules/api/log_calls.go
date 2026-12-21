@@ -8,7 +8,7 @@ import (
 	"github.com/retroenv/retrogolib/set"
 )
 
-const retroGoLogPath = "github.com/retroenv/retrogolib/log"
+const retroGoLogPath = "github.com/retroenv/retrogolib/app/log"
 
 // LogCallMatcher identifies log calls in one Go file.
 type LogCallMatcher struct {

@@ -10,6 +10,10 @@ Added:
 * add `codequality-range-literal` to report a `range` statement over a large composite literal that is written on one line.
 * add `testing-testmain` to report `TestMain` functions in test files.
 
+Changed:
+
+* Go 1.26 or later is required.
+
 Fixed:
 
 * paths with a parent directory, such as `../...`, are now analyzed. Overlapping paths, such as `./...` and `./internal/...`, no longer report the same file two times.
