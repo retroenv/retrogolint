@@ -99,7 +99,11 @@ func (a *Analyzer) analyzeFile(path string, activeRules []api.Rule) ([]violation
 	}
 
 	fset := token.NewFileSet()
-	file, err := parser.ParseFile(fset, path, nil, parser.ParseComments)
+	source, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read file: %w", err)
+	}
+	file, err := parser.ParseFile(fset, path, source, parser.ParseComments)
 	if err != nil {
 		return nil, fmt.Errorf("failed to parse file: %w", err)
 	}
@@ -110,6 +114,10 @@ func (a *Analyzer) analyzeFile(path string, activeRules []api.Rule) ([]violation
 	var violations []violation.Violation
 
 	for _, rule := range activeRules {
+		if sourceRule, ok := rule.(api.SourceRule); ok {
+			violations = append(violations, sourceRule.CheckSource(fset, file, source)...)
+			continue
+		}
 		goRule, ok := rule.(api.GoRule)
 		if !ok {
 			continue

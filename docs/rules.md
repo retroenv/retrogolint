@@ -202,6 +202,9 @@ repeated types are less visible in a long signature.
 
 ### codequality-range-literal
 
+The range and function signature rules count each Unicode character as one column.
+A tab also counts as one column. The range rule includes all text on the line of the elements.
+
 The rule reports an array, slice, or map literal in a `range` expression when all its elements are on one
 line and one of these conditions applies:
 

@@ -62,10 +62,12 @@ func TestAnalyzer_AnalyzeFiles_InvalidFixtures(t *testing.T) {
 		wantViolations int
 	}{
 		{file: "funcorder.go", rule: "codequality-funcorder", wantViolations: 1},
+		{file: "func_signature_layout.go", rule: "codequality-func-signature-layout", wantViolations: 1},
 		{file: "param_priority.go", rule: "codequality-param-priority", wantViolations: 1},
 		{file: "statement_separation.go", rule: "codequality-statement-separation", wantViolations: 1},
 		{file: "switch_case_separation.go", rule: "codequality-switch-case-separation", wantViolations: 1},
 		{file: "type_stutter.go", rule: "codequality-type-stutter", wantViolations: 1},
+		{file: "range_literal.go", rule: "codequality-range-literal", wantViolations: 1},
 		{file: "assert_equal_len_test.go", rule: "assert-usage", wantViolations: 3},
 		{file: "assert_usage_test.go", rule: "assert-usage", wantViolations: 13},
 		{file: "capitalization.go", rule: "logging-capitalization", wantViolations: 3},

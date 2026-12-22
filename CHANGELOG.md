@@ -13,6 +13,9 @@ Added:
 Changed:
 
 * Go 1.26 or later is required.
+* the command now returns exit code 2 for errors in the arguments, configuration, analysis, or report. Exit code 1 now only means that violations were found.
+* an unknown section, rule, category, or key in a configuration file is now an error. `exclude-tests` in a rule section accepts only `true` or `false`. Before, these mistakes were ignored.
+* `logging-zero-value` now recommends `nil` for a disabled logger and no longer describes `&log.Logger{}` as unsafe.
 
 Fixed:
 
@@ -20,8 +23,22 @@ Fixed:
 * global settings in a configuration file are now read when they follow a rule section.
 * `logging-capitalization` now reports a message that starts with a lowercase letter outside ASCII, and no longer reports a letter that has no uppercase form.
 * `logging-nil-check` no longer reports a nil check that has an `else` branch.
+* logging rules now check `Trace` and `Log` calls and the `Context` variants, such as `InfoContext`, and no longer check methods that the logger does not have, such as `Infof` and `Panic`.
+* logging rules no longer report calls on receivers that are not identified as loggers, such as `tb.Fatal`, or functions such as `Login` and `Logout`. A logger is identified by its name, or by its declaration in the same file with the `github.com/retroenv/retrogolib/app/log` package, also when the import has a different name.
+* logging rules now check more field functions, such as `log.Err`, `log.Object`, `log.Strings`, and `log.Uint8`.
+* `logging-fmt-in-field` no longer suggests the functions `log.Any`, `log.Uintptr`, and `log.Error`, which do not exist. It suggests `log.Object` or `log.Err` instead.
+* `logging-efficiency` no longer reports `time.Duration` conversions or calls of built-in functions, such as `min`.
 * `assert-usage` suggestions now show calls, index expressions, and other complete expressions instead of empty arguments.
+* `assert-usage` no longer reports error checks that call a logger, such as `s.logger.Error`, instead of a test method.
+* `collections-set-membership` and `collections-set-sort` no longer report loops over maps, slices, and other values that are not identified as sets in the same file.
+* `collections-set-sort` now also reports `sort.Strings`, `sort.Ints`, `sort.Float64s`, and `slices.SortFunc`. It suggests `set.SortedFunc` for `slices.SortFunc`.
+* `markdown-table-structure` now finds the end of a code block correctly when fences have different lengths, and no longer treats inline code such as ` ```go``` ` as the start of a code block.
 * `codequality-funcorder` now classifies a name that starts with a letter outside ASCII correctly.
+* `codequality-funcorder` no longer treats field names, method names, or types from other packages, such as `time.Duration`, as references to a local type with the same name.
+* `codequality-param-priority` no longer treats local types with the name `Context` or `Logger` as `context.Context` or as a logger.
+* `codequality-type-stutter` no longer reports types in package `main`, types declared in a function, or names such as `SHA256` in package `sha`, where the remaining text is not a valid name.
+* `codequality-statement-separation` now also checks statements that have a label.
+* `codequality-func-signature-layout` now measures line width in characters instead of bytes. Signatures that contain characters outside ASCII are no longer measured as too wide.
 
 ## [v1.0.14] - 2026-11-17
 

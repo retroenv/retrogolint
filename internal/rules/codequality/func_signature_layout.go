@@ -1,4 +1,3 @@
-// Package codequality contains rules for code quality and organization.
 package codequality
 
 import (
@@ -6,6 +5,7 @@ import (
 	"go/token"
 	"go/types"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/retroenv/retrogolint/internal/rules/api"
 	"github.com/retroenv/retrogolint/internal/violation"
@@ -43,14 +43,22 @@ func (r *FuncSignatureLayoutRule) Category() string {
 
 // Check analyzes function, method, and function type signature layout.
 func (r *FuncSignatureLayoutRule) Check(fset *token.FileSet, file *ast.File) []violation.Violation {
+	return r.CheckSource(fset, file, nil)
+}
+
+// CheckSource measures columns in characters.
+func (r *FuncSignatureLayoutRule) CheckSource(fset *token.FileSet, file *ast.File,
+	source []byte) []violation.Violation {
+
 	var violations []violation.Violation
 
+	layout := signatureSource{fset, source}
 	for _, declaration := range file.Decls {
 		switch decl := declaration.(type) {
 		case *ast.FuncDecl:
-			violations = append(violations, r.checkFunctionDeclaration(fset, file, decl)...)
+			violations = append(violations, r.checkFunctionDeclaration(fset, file, decl, layout)...)
 		case *ast.GenDecl:
-			violations = append(violations, r.checkTypeDeclarations(fset, file, decl)...)
+			violations = append(violations, r.checkTypeDeclarations(fset, file, decl, layout)...)
 		}
 	}
 
@@ -58,11 +66,11 @@ func (r *FuncSignatureLayoutRule) Check(fset *token.FileSet, file *ast.File) []v
 }
 
 // checkFunctionDeclaration returns a violation when a function or method signature has an invalid layout.
-func (r *FuncSignatureLayoutRule) checkFunctionDeclaration(fset *token.FileSet, file *ast.File,
-	function *ast.FuncDecl) []violation.Violation {
+func (r *FuncSignatureLayoutRule) checkFunctionDeclaration(fset *token.FileSet, file *ast.File, function *ast.FuncDecl,
+	layout signatureSource) []violation.Violation {
 
 	return r.checkSignature(fset, file, signatureTarget{
-		signature:  buildFunctionSignature(function),
+		signature:  layout.buildFunctionSignature(function),
 		funcType:   function.Type,
 		receiver:   function.Recv,
 		typeParams: function.Type.TypeParams,
@@ -73,8 +81,8 @@ func (r *FuncSignatureLayoutRule) checkFunctionDeclaration(fset *token.FileSet, 
 }
 
 // checkTypeDeclarations returns violations for function type declarations in a declaration group.
-func (r *FuncSignatureLayoutRule) checkTypeDeclarations(fset *token.FileSet, file *ast.File,
-	declaration *ast.GenDecl) []violation.Violation {
+func (r *FuncSignatureLayoutRule) checkTypeDeclarations(fset *token.FileSet, file *ast.File, declaration *ast.GenDecl,
+	layout signatureSource) []violation.Violation {
 
 	var violations []violation.Violation
 
@@ -90,7 +98,7 @@ func (r *FuncSignatureLayoutRule) checkTypeDeclarations(fset *token.FileSet, fil
 		}
 
 		violations = append(violations, r.checkSignature(fset, file, signatureTarget{
-			signature:  buildTypeSignature(fset, declaration, typeSpec, funcType),
+			signature:  layout.buildTypeSignature(fset, declaration, typeSpec, funcType),
 			funcType:   funcType,
 			typeParams: typeSpec.TypeParams,
 			end:        signatureEnd(funcType, nil),
@@ -132,7 +140,13 @@ type signatureTarget struct {
 	position token.Pos
 }
 
+type signatureSource struct {
+	fset *token.FileSet
+	data []byte
+}
+
 type functionSignature struct {
+	layout            signatureSource
 	prefixWidth       int
 	continuationWidth int
 	parameters        []string
@@ -144,6 +158,22 @@ type functionParameterPart struct {
 	end      token.Pos
 }
 
+func (layout signatureSource) text(expr ast.Expr) string {
+	if layout.data == nil {
+		return types.ExprString(expr)
+	}
+	tf := layout.fset.File(expr.Pos())
+	return string(layout.data[tf.Offset(expr.Pos()):tf.Offset(expr.End())])
+}
+
+func (layout signatureSource) column(pos token.Pos) int {
+	tf := layout.fset.File(pos)
+	if layout.data == nil {
+		return tf.Position(pos).Column
+	}
+	return 1 + utf8.RuneCount(layout.data[tf.Offset(tf.LineStart(tf.PositionFor(pos, false).Line)):tf.Offset(pos)])
+}
+
 func (signature functionSignature) hasValidLayout(fset *token.FileSet, funcType *ast.FuncType, receiver,
 	typeParams *ast.FieldList, end token.Pos) bool {
 
@@ -153,7 +183,11 @@ func (signature functionSignature) hasValidLayout(fset *token.FileSet, funcType 
 
 	startLine := fset.Position(funcType.Func).Line
 	endLine := fset.Position(end).Line
-	fullWidth := signature.prefixWidth + len(strings.Join(signature.parameters, ", ")) + len(signature.suffix)
+	fullWidth := signature.prefixWidth + utf8.RuneCountInString(strings.Join(signature.parameters, ", ")) + utf8.RuneCountInString(signature.suffix)
+
+	if startLine == endLine && signature.layout.data != nil {
+		fullWidth = signature.layout.column(end+1) - 1
+	}
 
 	if fullWidth <= maxFunctionDeclarationColumns {
 		return startLine == endLine
@@ -199,7 +233,7 @@ func (signature functionSignature) requiresIndivisibleOverrun() bool {
 	}
 
 	lastParameter := signature.parameters[len(signature.parameters)-1]
-	return signature.continuationWidth+len(lastParameter)+len(signature.suffix) > maxFunctionDeclarationColumns
+	return signature.continuationWidth+utf8.RuneCountInString(lastParameter)+utf8.RuneCountInString(signature.suffix) > maxFunctionDeclarationColumns
 }
 
 func (signature functionSignature) parameterLineIndexes() []int {
@@ -216,10 +250,10 @@ func (signature functionSignature) parameterLineIndexes() []int {
 
 		endingWidth := 1
 		if index == len(signature.parameters)-1 {
-			endingWidth = len(signature.parameterClosingSuffix(parameter))
+			endingWidth = utf8.RuneCountInString(signature.parameterClosingSuffix(parameter))
 		}
 
-		candidateWidth := lineWidth + separatorWidth + len(parameter) + endingWidth
+		candidateWidth := lineWidth + separatorWidth + utf8.RuneCountInString(parameter) + endingWidth
 		if candidateWidth > maxFunctionDeclarationColumns && (lineIndex == 0 || parametersOnLine > 0) {
 			lineIndex++
 			lineWidth = signature.continuationWidth
@@ -228,7 +262,7 @@ func (signature functionSignature) parameterLineIndexes() []int {
 		}
 
 		lines[index] = lineIndex
-		lineWidth += separatorWidth + len(parameter) + endingWidth
+		lineWidth += separatorWidth + utf8.RuneCountInString(parameter) + endingWidth
 		parametersOnLine++
 	}
 
@@ -239,7 +273,7 @@ func (signature functionSignature) parameterClosingSuffix(parameter string) stri
 	if signature.suffix == ")" || signature.suffix == ") {" {
 		return signature.suffix
 	}
-	if signature.continuationWidth+len(parameter)+len(signature.suffix) <= maxFunctionDeclarationColumns {
+	if signature.continuationWidth+utf8.RuneCountInString(parameter)+utf8.RuneCountInString(signature.suffix) <= maxFunctionDeclarationColumns {
 		return signature.suffix
 	}
 
@@ -254,8 +288,8 @@ func (signature functionSignature) hasValidResultLayout(fset *token.FileSet, fun
 	}
 
 	parameters := functionParameterParts(funcType.Params.List)
-	lastParameterColumn := fset.Position(parameters[len(parameters)-1].position).Column
-	lastLineWidth := lastParameterColumn - 1 + len(signature.parameters[len(signature.parameters)-1]) + len(signature.suffix)
+	lastParameterColumn := signature.layout.column(parameters[len(parameters)-1].position)
+	lastLineWidth := lastParameterColumn - 1 + utf8.RuneCountInString(signature.parameters[len(signature.parameters)-1]) + utf8.RuneCountInString(signature.suffix)
 	if lastLineWidth > maxFunctionDeclarationColumns {
 		return true
 	}
@@ -264,33 +298,20 @@ func (signature functionSignature) hasValidResultLayout(fset *token.FileSet, fun
 		fset.Position(funcType.End()).Line == lastParameterLine
 }
 
-func buildFunctionSignature(function *ast.FuncDecl) functionSignature {
-	prefix := "func "
-	if function.Recv != nil {
-		receiver := renderFields(function.Recv.List)
-		prefix += "(" + strings.Join(receiver, ", ") + ") "
-	}
-
-	prefix += function.Name.Name
-	if function.Type.TypeParams != nil {
-		typeParameters := renderFields(function.Type.TypeParams.List)
-		prefix += "[" + strings.Join(typeParameters, ", ") + "]"
-	}
-
-	prefix += "("
-
-	parameters := renderParameterParts(function.Type.Params.List)
-	suffix := renderSignatureSuffix(function.Type, function.Body != nil)
+func (layout signatureSource) buildFunctionSignature(function *ast.FuncDecl) functionSignature {
+	parameters := layout.renderParameterParts(function.Type.Params.List)
+	suffix := layout.renderSignatureSuffix(function.Type, function.Body != nil)
 
 	return functionSignature{
-		prefixWidth:       len(prefix),
+		layout:            layout,
+		prefixWidth:       layout.column(function.Type.Params.Opening),
 		continuationWidth: 1,
 		parameters:        parameters,
 		suffix:            suffix,
 	}
 }
 
-func buildTypeSignature(fset *token.FileSet, declaration *ast.GenDecl, typeSpec *ast.TypeSpec,
+func (layout signatureSource) buildTypeSignature(fset *token.FileSet, declaration *ast.GenDecl, typeSpec *ast.TypeSpec,
 	funcType *ast.FuncType) functionSignature {
 
 	continuationWidth := 1
@@ -298,22 +319,23 @@ func buildTypeSignature(fset *token.FileSet, declaration *ast.GenDecl, typeSpec 
 		continuationWidth = fset.Position(typeSpec.Name.Pos()).Column
 	}
 
-	parameters := renderParameterParts(funcType.Params.List)
-	suffix := renderSignatureSuffix(funcType, false)
+	parameters := layout.renderParameterParts(funcType.Params.List)
+	suffix := layout.renderSignatureSuffix(funcType, false)
 
 	return functionSignature{
-		prefixWidth:       fset.Position(funcType.Params.Opening).Column,
+		layout:            layout,
+		prefixWidth:       layout.column(funcType.Params.Opening),
 		continuationWidth: continuationWidth,
 		parameters:        parameters,
 		suffix:            suffix,
 	}
 }
 
-func renderParameterParts(fields []*ast.Field) []string {
+func (layout signatureSource) renderParameterParts(fields []*ast.Field) []string {
 	rendered := make([]string, 0, len(fields))
 
 	for _, field := range fields {
-		typeName := types.ExprString(field.Type)
+		typeName := layout.text(field.Type)
 		if len(field.Names) == 0 {
 			rendered = append(rendered, typeName)
 			continue
@@ -327,6 +349,46 @@ func renderParameterParts(fields []*ast.Field) []string {
 
 			rendered = append(rendered, part)
 		}
+	}
+
+	return rendered
+}
+
+func (layout signatureSource) renderSignatureSuffix(funcType *ast.FuncType, hasBody bool) string {
+	suffix := ")"
+	if funcType.Results != nil {
+		results := layout.renderFields(funcType.Results.List)
+
+		if len(funcType.Results.List) == 1 && len(funcType.Results.List[0].Names) == 0 {
+			suffix += " " + results[0]
+		} else {
+			suffix += " (" + strings.Join(results, ", ") + ")"
+		}
+	}
+
+	if hasBody {
+		suffix += " {"
+	}
+
+	return suffix
+}
+
+func (layout signatureSource) renderFields(fields []*ast.Field) []string {
+	rendered := make([]string, 0, len(fields))
+
+	for _, field := range fields {
+		typeName := layout.text(field.Type)
+		if len(field.Names) == 0 {
+			rendered = append(rendered, typeName)
+			continue
+		}
+
+		names := make([]string, 0, len(field.Names))
+		for _, name := range field.Names {
+			names = append(names, name.Name)
+		}
+
+		rendered = append(rendered, strings.Join(names, ", ")+" "+typeName)
 	}
 
 	return rendered
@@ -356,46 +418,6 @@ func functionParameterParts(fields []*ast.Field) []functionParameterPart {
 	}
 
 	return parts
-}
-
-func renderSignatureSuffix(funcType *ast.FuncType, hasBody bool) string {
-	suffix := ")"
-	if funcType.Results != nil {
-		results := renderFields(funcType.Results.List)
-
-		if len(funcType.Results.List) == 1 && len(funcType.Results.List[0].Names) == 0 {
-			suffix += " " + results[0]
-		} else {
-			suffix += " (" + strings.Join(results, ", ") + ")"
-		}
-	}
-
-	if hasBody {
-		suffix += " {"
-	}
-
-	return suffix
-}
-
-func renderFields(fields []*ast.Field) []string {
-	rendered := make([]string, 0, len(fields))
-
-	for _, field := range fields {
-		typeName := types.ExprString(field.Type)
-		if len(field.Names) == 0 {
-			rendered = append(rendered, typeName)
-			continue
-		}
-
-		names := make([]string, 0, len(field.Names))
-		for _, name := range field.Names {
-			names = append(names, name.Name)
-		}
-
-		rendered = append(rendered, strings.Join(names, ", ")+" "+typeName)
-	}
-
-	return rendered
 }
 
 func hasSignatureComments(file *ast.File, start, end token.Pos) bool {

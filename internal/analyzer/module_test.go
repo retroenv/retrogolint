@@ -3,7 +3,9 @@ package analyzer
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/retroenv/retrogolib/assert"
 	"github.com/retroenv/retrogolint/internal/linterconfig"
@@ -81,6 +83,33 @@ func TestAuditCases(t *testing.T) {
 
 func TestLocalParameterTypes(t *testing.T) {
 	checkReports(t, "codequality-param-priority", "package demo\ntype Context struct{}\ntype Logger struct{}\nfunc Render(w io.Writer,c *Context,l *Logger){}", 0)
+}
+
+func TestSourceColumns(t *testing.T) {
+	prefix := "func run(x struct{ a int }, "
+	checkReports(t, "codequality-func-signature-layout", "package demo\n"+prefix+"\n"+strings.Repeat("v", 122-len(prefix)-len(" int) {"))+" int) {\n}", 0)
+	for _, width := range []int{120, 121, 160, 161} {
+		for _, tc := range []struct {
+			rule, prefix, suffix string
+			limit                int
+		}{
+			{"codequality-func-signature-layout", "func run(x struct{ a int }, ", " int) {", 120},
+			{"codequality-range-literal", "func run(){\nfor range []string{\n" + strings.Repeat("\"x\",", 10) + "\"", "\",\n} {}", 120},
+			{"codequality-range-literal", "func run(){\nfor range []string{\"x\",\"", "\"} {}", 160},
+		} {
+			start := strings.LastIndex(tc.prefix, "\n") + 1
+			end, _, _ := strings.Cut(tc.suffix, "\n")
+			if tc.limit == 120 && width > 121 {
+				continue
+			}
+			padding := width - utf8.RuneCountInString(tc.prefix[start:]+end)
+			count := 0
+			if width > tc.limit {
+				count = 1
+			}
+			checkReports(t, tc.rule, "package demo\n"+tc.prefix+strings.Repeat("я", padding)+tc.suffix+"\n}", count)
+		}
+	}
 }
 
 func checkReports(t *testing.T, rule, source string, count int) {

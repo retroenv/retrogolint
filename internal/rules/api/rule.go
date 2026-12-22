@@ -44,6 +44,12 @@ type GoRule interface {
 	Check(fset *token.FileSet, file *ast.File) []violation.Violation
 }
 
+// SourceRule uses the original bytes to measure source columns.
+type SourceRule interface {
+	GoRule
+	CheckSource(*token.FileSet, *ast.File, []byte) []violation.Violation
+}
+
 // Package holds the parsed Go files of one package of a module.
 type Package struct {
 	// Dir is the slash-separated directory of the package relative to the module root.
