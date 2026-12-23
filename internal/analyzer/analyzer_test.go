@@ -68,6 +68,7 @@ func TestAnalyzer_AnalyzeFiles_InvalidFixtures(t *testing.T) {
 		{file: "switch_case_separation.go", rule: "codequality-switch-case-separation", wantViolations: 1},
 		{file: "type_stutter.go", rule: "codequality-type-stutter", wantViolations: 1},
 		{file: "range_literal.go", rule: "codequality-range-literal", wantViolations: 1},
+		{file: "map_literal_multiline.go", rule: "codequality-struct-literal-multiline", wantViolations: 3},
 		{file: "assert_equal_len_test.go", rule: "assert-usage", wantViolations: 3},
 		{file: "assert_usage_test.go", rule: "assert-usage", wantViolations: 13},
 		{file: "capitalization.go", rule: "logging-capitalization", wantViolations: 3},

@@ -16,6 +16,7 @@ Changed:
 * the command now returns exit code 2 for errors in the arguments, configuration, analysis, or report. Exit code 1 now only means that violations were found.
 * an unknown section, rule, category, or key in a configuration file is now an error. `exclude-tests` in a rule section accepts only `true` or `false`. Before, these mistakes were ignored.
 * `logging-zero-value` now recommends `nil` for a disabled logger and no longer describes `&log.Logger{}` as unsafe.
+* `codequality-struct-literal-multiline` now finds named collection types that are declared in other files of the same package. It uses only the files that match the default Go build context.
 
 Fixed:
 

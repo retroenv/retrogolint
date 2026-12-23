@@ -9,4 +9,5 @@ func TestExplicitSetup(t *testing.T) {
 
 func setup(t *testing.T) {
 	t.Helper()
+	t.Setenv("TEST_MODE", "local")
 }

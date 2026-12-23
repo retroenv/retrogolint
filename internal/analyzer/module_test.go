@@ -1,6 +1,7 @@
 package analyzer
 
 import (
+	"go/build"
 	"os"
 	"path/filepath"
 	"strings"
@@ -43,6 +44,37 @@ func writeSource(t *testing.T, dir, name, source string) string {
 	assert.NoError(t, os.WriteFile(path, []byte(source), 0o600))
 
 	return path
+}
+
+func TestNamedArrayAcrossFiles(t *testing.T) {
+	dir := t.TempDir()
+	writeSource(t, dir, "names.go", "package sample\ntype Names [2]string")
+	file := writeSource(t, dir, "use.go", "package sample\nvar names=Names{first:\"a\",second:\"b\"}\nvar point=Point{X:1,Y:2}")
+	cfg := linterconfig.DefaultConfig()
+	cfg.Rules = []string{"codequality-struct-literal-multiline"}
+	violations, err := New(cfg, rules.NewRegistry()).AnalyzeFiles([]string{file})
+	assert.NoError(t, err)
+	assert.Len(t, violations, 1)
+	assert.Equal(t, 3, violations[0].Position.Line)
+}
+
+func TestLiteralTypesUseActiveBuildFiles(t *testing.T) {
+	dir := t.TempDir()
+	inactiveOS := "windows"
+	if build.Default.GOOS == inactiveOS {
+		inactiveOS = "linux"
+	}
+
+	writeSource(t, dir, "a_active.go", "//go:build "+build.Default.GOOS+"\n\npackage sample\ntype Names struct { First, Second string }")
+	writeSource(t, dir, "z_inactive_"+inactiveOS+".go", "package sample\ntype Names [2]string")
+	file := writeSource(t, dir, "use.go", "package sample\nconst (First = iota; Second)\nvar names = Names{First: \"a\", Second: \"b\"}")
+
+	cfg := linterconfig.DefaultConfig()
+	cfg.Rules = []string{"codequality-struct-literal-multiline"}
+	reports, err := New(cfg, rules.NewRegistry()).AnalyzeFiles([]string{file})
+	assert.NoError(t, err)
+	assert.Len(t, reports, 1)
+	assert.Equal(t, 3, reports[0].Position.Line)
 }
 
 func TestLoggerWithCustomName(t *testing.T) {

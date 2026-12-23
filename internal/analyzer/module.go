@@ -122,6 +122,8 @@ func parseModule(fset *token.FileSet, root string, selected map[string]string) (
 		return parsedModule{}, err
 	}
 
+	files = includeSelectedFiles(files, root, selected)
+
 	modulePath, err := readModulePath(root)
 	if err != nil {
 		return parsedModule{}, err
@@ -259,4 +261,22 @@ func readModulePath(root string) (string, error) {
 	}
 
 	return "", nil
+}
+
+func includeSelectedFiles(files []string, root string, selected map[string]string) []string {
+	// Include selected files in directories that the module walk skips.
+	listed := set.New[string]()
+	for _, file := range files {
+		listed.Add(file)
+	}
+
+	for file := range selected {
+		if !listed.Contains(file) && moduleRoot(filepath.Dir(file)) == root {
+			files = append(files, file)
+		}
+	}
+
+	slices.Sort(files)
+
+	return files
 }

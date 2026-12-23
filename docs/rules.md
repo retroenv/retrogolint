@@ -232,7 +232,8 @@ Comment lines do not count as empty lines. The rule ignores `_test.go` files.
 ### codequality-struct-literal-multiline
 
 The first entry must start on a new line after the opening brace. The rule finds the type of a literal from
-named collection types in the same file. It also checks nested maps that omit their type.
+named collection types in the same package. Cross-file lookup uses the default Go build
+context. The rule also checks nested maps that omit their type.
 
 ### codequality-switch-case-separation
 

@@ -2,7 +2,9 @@ package codequality
 
 import (
 	"go/ast"
+	"go/build"
 	"go/token"
+	"path/filepath"
 
 	"github.com/retroenv/retrogolib/set"
 	"github.com/retroenv/retrogolint/internal/rules/api"
@@ -37,8 +39,48 @@ func (r *StructLiteralMultilineRule) Category() string {
 	return api.CategoryCodeQuality
 }
 
+// CheckModule resolves named collection types in each package.
+func (r *StructLiteralMultilineRule) CheckModule(fset *token.FileSet, packages []api.Package) []violation.Violation {
+	var result []violation.Violation
+	for _, pkg := range packages {
+		types := literalTypes{}
+		active := set.New[*ast.File]()
+		for _, file := range pkg.Files {
+			path := fset.PositionFor(file.Package, false).Filename
+			matches, err := build.Default.MatchFile(filepath.Dir(path), filepath.Base(path))
+			if err != nil || !matches {
+				continue
+			}
+
+			active.Add(file)
+			for name, obj := range file.Scope.Objects {
+				if spec, ok := obj.Decl.(*ast.TypeSpec); ok {
+					types[name] = spec.Type
+				}
+			}
+		}
+
+		for _, file := range pkg.Files {
+			fileTypes := types
+			if !active.Contains(file) {
+				fileTypes = nil
+			}
+
+			result = append(result, r.check(fset, file, fileTypes)...)
+		}
+	}
+
+	return result
+}
+
 // Check reports struct fields and map entries that share a line.
 func (r *StructLiteralMultilineRule) Check(fset *token.FileSet, file *ast.File) []violation.Violation {
+	return r.check(fset, file, nil)
+}
+
+func (r *StructLiteralMultilineRule) check(fset *token.FileSet, file *ast.File,
+	types literalTypes) []violation.Violation {
+
 	var violations []violation.Violation
 	inferredTypes := make(map[*ast.CompositeLit]ast.Expr)
 
@@ -47,8 +89,8 @@ func (r *StructLiteralMultilineRule) Check(fset *token.FileSet, file *ast.File) 
 		if !ok {
 			return true
 		}
-		inferNestedLiteralTypes(literal, inferredTypes)
-		if !isCheckedLiteral(literal, inferredTypes[literal]) {
+		types.inferNestedLiteralTypes(literal, inferredTypes)
+		if !types.isCheckedLiteral(literal, inferredTypes[literal]) {
 			return true
 		}
 
@@ -70,24 +112,9 @@ func (r *StructLiteralMultilineRule) Check(fset *token.FileSet, file *ast.File) 
 	return violations
 }
 
-// sharedLineFieldPos returns the position of a field that shares a line with the opening brace or the previous field.
-func sharedLineFieldPos(fset *token.FileSet, literal *ast.CompositeLit) token.Pos {
-	if fset.Position(literal.Lbrace).Line == fset.Position(literal.Elts[0].Pos()).Line {
-		return literal.Elts[0].Pos()
-	}
+type literalTypes map[string]ast.Expr
 
-	for i := 1; i < len(literal.Elts); i++ {
-		previousLine := fset.Position(literal.Elts[i-1].End()).Line
-		currentLine := fset.Position(literal.Elts[i].Pos()).Line
-		if previousLine == currentLine {
-			return literal.Elts[i].Pos()
-		}
-	}
-
-	return token.NoPos
-}
-
-func isCheckedLiteral(literal *ast.CompositeLit, inferredType ast.Expr) bool {
+func (types literalTypes) isCheckedLiteral(literal *ast.CompositeLit, inferredType ast.Expr) bool {
 	if len(literal.Elts) < 2 {
 		return false
 	}
@@ -96,7 +123,7 @@ func isCheckedLiteral(literal *ast.CompositeLit, inferredType ast.Expr) bool {
 		return isMap
 	}
 
-	switch literalUnderlyingType(literal.Type).(type) {
+	switch types.literalUnderlyingType(literal.Type).(type) {
 	case *ast.MapType:
 		return true
 	case *ast.ArrayType:
@@ -117,54 +144,57 @@ func isCheckedLiteral(literal *ast.CompositeLit, inferredType ast.Expr) bool {
 }
 
 // inferNestedLiteralTypes records omitted types before the AST visits child literals.
-func inferNestedLiteralTypes(literal *ast.CompositeLit, inferredTypes map[*ast.CompositeLit]ast.Expr) {
+func (types literalTypes) inferNestedLiteralTypes(literal *ast.CompositeLit,
+	inferredTypes map[*ast.CompositeLit]ast.Expr) {
+
 	typ := literal.Type
 	if typ == nil {
 		typ = inferredTypes[literal]
 	}
 
-	switch typ := literalUnderlyingType(typ).(type) {
+	switch typ := types.literalUnderlyingType(typ).(type) {
 	case *ast.ArrayType:
 		for _, element := range literal.Elts {
 			if keyed, ok := element.(*ast.KeyValueExpr); ok {
 				element = keyed.Value
 			}
 
-			inferLiteralType(element, typ.Elt, inferredTypes)
+			types.inferLiteralType(element, typ.Elt, inferredTypes)
 		}
 
 	case *ast.MapType:
 		for _, element := range literal.Elts {
 			if keyed, ok := element.(*ast.KeyValueExpr); ok {
-				inferLiteralType(keyed.Key, typ.Key, inferredTypes)
-				inferLiteralType(keyed.Value, typ.Value, inferredTypes)
+				types.inferLiteralType(keyed.Key, typ.Key, inferredTypes)
+				types.inferLiteralType(keyed.Value, typ.Value, inferredTypes)
 			}
 		}
 	}
 }
 
-func inferLiteralType(expr, typ ast.Expr, inferredTypes map[*ast.CompositeLit]ast.Expr) {
+func (types literalTypes) inferLiteralType(expr, typ ast.Expr, inferredTypes map[*ast.CompositeLit]ast.Expr) {
 	literal, ok := expr.(*ast.CompositeLit)
 	if !ok || literal.Type != nil {
 		return
 	}
-	typ = literalUnderlyingType(typ)
+	typ = types.literalUnderlyingType(typ)
 	if pointer, ok := typ.(*ast.StarExpr); ok {
-		typ = literalUnderlyingType(pointer.X)
+		typ = types.literalUnderlyingType(pointer.X)
 	}
 
 	inferredTypes[literal] = typ
 }
 
-// literalUnderlyingType follows type declarations in the same file.
-func literalUnderlyingType(expr ast.Expr) ast.Expr {
+// literalUnderlyingType follows type declarations in the package.
+func (types literalTypes) literalUnderlyingType(expr ast.Expr) ast.Expr {
 	seen := set.New[ast.Expr]()
 	for expr != nil && !seen.Contains(expr) {
 		seen.Add(expr)
 		switch typ := expr.(type) {
 		case *ast.Ident:
 			if typ.Obj == nil {
-				return nil
+				expr = types[typ.Name]
+				continue
 			}
 			spec, ok := typ.Obj.Decl.(*ast.TypeSpec)
 			if !ok {
@@ -188,4 +218,21 @@ func literalUnderlyingType(expr ast.Expr) ast.Expr {
 	}
 
 	return nil
+}
+
+// sharedLineFieldPos returns the position of a field that shares a line with the opening brace or the previous field.
+func sharedLineFieldPos(fset *token.FileSet, literal *ast.CompositeLit) token.Pos {
+	if fset.Position(literal.Lbrace).Line == fset.Position(literal.Elts[0].Pos()).Line {
+		return literal.Elts[0].Pos()
+	}
+
+	for i := 1; i < len(literal.Elts); i++ {
+		previousLine := fset.Position(literal.Elts[i-1].End()).Line
+		currentLine := fset.Position(literal.Elts[i].Pos()).Line
+		if previousLine == currentLine {
+			return literal.Elts[i].Pos()
+		}
+	}
+
+	return token.NoPos
 }

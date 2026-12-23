@@ -114,6 +114,9 @@ func (a *Analyzer) analyzeFile(path string, activeRules []api.Rule) ([]violation
 	var violations []violation.Violation
 
 	for _, rule := range activeRules {
+		if _, ok := rule.(api.ModuleRule); ok {
+			continue
+		}
 		if sourceRule, ok := rule.(api.SourceRule); ok {
 			violations = append(violations, sourceRule.CheckSource(fset, file, source)...)
 			continue
