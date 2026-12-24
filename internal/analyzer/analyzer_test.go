@@ -61,13 +61,20 @@ func TestAnalyzer_AnalyzeFiles_InvalidFixtures(t *testing.T) {
 		rule           string
 		wantViolations int
 	}{
+		{file: "block_padding.go", rule: "codequality-block-padding", wantViolations: 1},
 		{file: "funcorder.go", rule: "codequality-funcorder", wantViolations: 1},
 		{file: "func_signature_layout.go", rule: "codequality-func-signature-layout", wantViolations: 1},
+		{file: "forwarding_wrapper.go", rule: "codequality-forwarding-wrapper", wantViolations: 1},
+		{file: "inline_interface.go", rule: "codequality-inline-interface", wantViolations: 1},
 		{file: "param_priority.go", rule: "codequality-param-priority", wantViolations: 1},
+		{file: "param_type_combine.go", rule: "codequality-param-type-combine", wantViolations: 1},
 		{file: "statement_separation.go", rule: "codequality-statement-separation", wantViolations: 1},
 		{file: "switch_case_separation.go", rule: "codequality-switch-case-separation", wantViolations: 1},
 		{file: "type_stutter.go", rule: "codequality-type-stutter", wantViolations: 1},
+		{file: "func_literal_multiline.go", rule: "codequality-func-literal-multiline", wantViolations: 4},
+		{file: "multi_assign.go", rule: "codequality-multi-assign", wantViolations: 1},
 		{file: "range_literal.go", rule: "codequality-range-literal", wantViolations: 1},
+		{file: "interface_multiline.go", rule: "codequality-interface-multiline", wantViolations: 1},
 		{file: "map_literal_multiline.go", rule: "codequality-struct-literal-multiline", wantViolations: 3},
 		{file: "assert_equal_len_test.go", rule: "assert-usage", wantViolations: 3},
 		{file: "assert_usage_test.go", rule: "assert-usage", wantViolations: 13},
