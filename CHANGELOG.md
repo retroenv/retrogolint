@@ -2,44 +2,42 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased]
+## [v1.1.0] - 2026-12-24
 
 Added:
 
-* add `codequality-forwarding-wrapper` to report functions and methods that only forward parameters or the receiver to another function or method. An exported function or method that only calls an unexported one is reported with a suggestion to rename the unexported one. The rule reads all Go files of the module, also when you analyze only some of them. It does not use type information, so examine each result before you change the code.
-* add `codequality-range-literal` to report a `range` statement over a large composite literal that is written on one line.
+* add `codequality-forwarding-wrapper` to report functions and methods that only forward their parameters or receiver to another function or method. The rule reads all Go files of the module and does not use type information. Examine each result before you change the code.
+* add `codequality-range-literal` to report a `range` statement over a large composite literal on one line. The limit is column 160, or column 120 for a literal with more than 10 elements.
 * add `testing-testmain` to report `TestMain` functions in test files.
 
 Changed:
 
 * Go 1.26 or later is required.
 * the command now returns exit code 2 for errors in the arguments, configuration, analysis, or report. Exit code 1 now only means that violations were found.
-* an unknown section, rule, category, or key in a configuration file is now an error. `exclude-tests` in a rule section accepts only `true` or `false`. Before, these mistakes were ignored.
+* unknown sections, rules, categories, and keys in a configuration file are now errors, and `exclude-tests` in a rule section accepts only `true` or `false`. Before, these mistakes were ignored.
+* logging rules now identify a logger by its name, or by its `retrogolib` declaration in the same file. They no longer report other calls, such as `tb.Fatal` or `Login`.
+* logging rules now check `Trace`, `Log`, and `Context` variants such as `InfoContext`, and more field functions, such as `log.Err` and `log.Strings`.
 * `logging-zero-value` now recommends `nil` for a disabled logger and no longer describes `&log.Logger{}` as unsafe.
-* `codequality-struct-literal-multiline` now finds named collection types that are declared in other files of the same package. It uses only the files that match the default Go build context.
+* `codequality-struct-literal-multiline` now finds named collection types that are declared in other files of the same package.
+* `collections-set-sort` now also reports `sort.Strings`, `sort.Ints`, `sort.Float64s`, and `slices.SortFunc`.
 
 Fixed:
 
-* paths with a parent directory, such as `../...`, are now analyzed. Overlapping paths, such as `./...` and `./internal/...`, no longer report the same file two times.
-* global settings in a configuration file are now read when they follow a rule section.
-* `logging-capitalization` now reports a message that starts with a lowercase letter outside ASCII, and no longer reports a letter that has no uppercase form.
-* `logging-nil-check` no longer reports a nil check that has an `else` branch.
-* logging rules now check `Trace` and `Log` calls and the `Context` variants, such as `InfoContext`, and no longer check methods that the logger does not have, such as `Infof` and `Panic`.
-* logging rules no longer report calls on receivers that are not identified as loggers, such as `tb.Fatal`, or functions such as `Login` and `Logout`. A logger is identified by its name, or by its declaration in the same file with the `github.com/retroenv/retrogolib/app/log` package, also when the import has a different name.
-* logging rules now check more field functions, such as `log.Err`, `log.Object`, `log.Strings`, and `log.Uint8`.
-* `logging-fmt-in-field` no longer suggests the functions `log.Any`, `log.Uintptr`, and `log.Error`, which do not exist. It suggests `log.Object` or `log.Err` instead.
+* fix analysis of paths with a parent directory, such as `../...`.
+* fix duplicate reports for overlapping paths, such as `./...` and `./internal/...`.
+* fix global settings that were ignored after a rule section in a configuration file.
+* `assert-usage` suggestions now show complete expressions instead of empty arguments, and the rule no longer reports error checks that call a logger.
+* `collections-set-membership` and `collections-set-sort` no longer report loops over maps, slices, and other values that are not identified as sets.
+* `logging-capitalization` now handles letters outside ASCII correctly.
 * `logging-efficiency` no longer reports `time.Duration` conversions or calls of built-in functions, such as `min`.
-* `assert-usage` suggestions now show calls, index expressions, and other complete expressions instead of empty arguments.
-* `assert-usage` no longer reports error checks that call a logger, such as `s.logger.Error`, instead of a test method.
-* `collections-set-membership` and `collections-set-sort` no longer report loops over maps, slices, and other values that are not identified as sets in the same file.
-* `collections-set-sort` now also reports `sort.Strings`, `sort.Ints`, `sort.Float64s`, and `slices.SortFunc`. It suggests `set.SortedFunc` for `slices.SortFunc`.
-* `markdown-table-structure` now finds the end of a code block correctly when fences have different lengths, and no longer treats inline code such as ` ```go``` ` as the start of a code block.
-* `codequality-funcorder` now classifies a name that starts with a letter outside ASCII correctly.
-* `codequality-funcorder` no longer treats field names, method names, or types from other packages, such as `time.Duration`, as references to a local type with the same name.
-* `codequality-param-priority` no longer treats local types with the name `Context` or `Logger` as `context.Context` or as a logger.
-* `codequality-type-stutter` no longer reports types in package `main`, types declared in a function, or names such as `SHA256` in package `sha`, where the remaining text is not a valid name.
+* `logging-fmt-in-field` no longer suggests functions that do not exist, such as `log.Any`.
+* `logging-nil-check` no longer reports a nil check that has an `else` branch.
+* `markdown-table-structure` now finds the end of a code block correctly when fences have different lengths, and no longer treats inline code as the start of a code block.
+* `codequality-func-signature-layout` now measures line width in characters instead of bytes.
+* `codequality-funcorder` now classifies names that start with a letter outside ASCII correctly, and no longer confuses field names, method names, or types from other packages with local types.
+* `codequality-param-priority` no longer treats local types with the name `Context` or `Logger` as a context or a logger.
 * `codequality-statement-separation` now also checks statements that have a label.
-* `codequality-func-signature-layout` now measures line width in characters instead of bytes. Signatures that contain characters outside ASCII are no longer measured as too wide.
+* `codequality-type-stutter` no longer reports types in package `main`, types declared in a function, or types where the shorter name is not valid, such as `SHA256` in package `sha`.
 
 ## [v1.0.14] - 2026-11-17
 
