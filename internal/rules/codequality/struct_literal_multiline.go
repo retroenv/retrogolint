@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 
 	"github.com/retroenv/retrogolib/set"
+	"github.com/retroenv/retrogolint/internal/literal"
 	"github.com/retroenv/retrogolint/internal/rules/api"
 	"github.com/retroenv/retrogolint/internal/violation"
 )
@@ -43,7 +44,7 @@ func (r *StructLiteralMultilineRule) Category() string {
 func (r *StructLiteralMultilineRule) CheckModule(fset *token.FileSet, packages []api.Package) []violation.Violation {
 	var result []violation.Violation
 	for _, pkg := range packages {
-		types := literalTypes{}
+		types := map[string]ast.Expr{}
 		active := set.New[*ast.File]()
 		for _, file := range pkg.Files {
 			path := fset.PositionFor(file.Package, false).Filename
@@ -79,18 +80,24 @@ func (r *StructLiteralMultilineRule) Check(fset *token.FileSet, file *ast.File) 
 }
 
 func (r *StructLiteralMultilineRule) check(fset *token.FileSet, file *ast.File,
-	types literalTypes) []violation.Violation {
+	types map[string]ast.Expr) []violation.Violation {
 
 	var violations []violation.Violation
-	inferredTypes := make(map[*ast.CompositeLit]ast.Expr)
+	resolver := literal.Resolver{Types: types}
+	rows := set.New[*ast.CompositeLit]()
 
 	ast.Inspect(file, func(node ast.Node) bool {
 		literal, ok := node.(*ast.CompositeLit)
 		if !ok {
 			return true
 		}
-		types.inferNestedLiteralTypes(literal, inferredTypes)
-		if !types.isCheckedLiteral(literal, inferredTypes[literal]) {
+		typ, _ := resolver.Resolve(literal)
+		switch typ.(type) {
+		case *ast.ArrayType, *ast.MapType:
+			collectTableRows(fset, literal, rows)
+		}
+
+		if !isCheckedLiteral(literal, typ, rows) {
 			return true
 		}
 
@@ -99,9 +106,14 @@ func (r *StructLiteralMultilineRule) check(fset *token.FileSet, file *ast.File,
 			return true
 		}
 
+		message := "struct fields and map entries should start on a new line and use one line per entry"
+		if _, isMap := typ.(*ast.MapType); literal.Type == nil && !isMap {
+			message = "put the collection entry on a separate line or use one line per struct field"
+		}
+
 		violations = append(violations, violation.Violation{
 			Rule:     r.Name(),
-			Message:  "struct fields and map entries should start on a new line and use one line per entry",
+			Message:  message,
 			Position: fset.Position(fieldPos),
 			Severity: r.Severity(),
 		})
@@ -112,21 +124,47 @@ func (r *StructLiteralMultilineRule) check(fset *token.FileSet, file *ast.File,
 	return violations
 }
 
-type literalTypes map[string]ast.Expr
+// collectTableRows finds elements that share no line with a sibling or the outer braces.
+func collectTableRows(fset *token.FileSet, parent *ast.CompositeLit, rows set.Set[*ast.CompositeLit]) {
+	previous := parent.Lbrace
+	for i, element := range parent.Elts {
+		next := parent.Rbrace
+		if i+1 < len(parent.Elts) {
+			next = parent.Elts[i+1].Pos()
+		}
 
-func (types literalTypes) isCheckedLiteral(literal *ast.CompositeLit, inferredType ast.Expr) bool {
+		separate := fset.Position(previous).Line < fset.Position(element.Pos()).Line &&
+			fset.Position(element.End()).Line < fset.Position(next).Line
+		previous = element.End()
+		if !separate {
+			continue
+		}
+		if keyed, ok := element.(*ast.KeyValueExpr); ok {
+			if key, ok := keyed.Key.(*ast.CompositeLit); ok && key.Type == nil {
+				rows.Add(key)
+			}
+
+			element = keyed.Value
+		}
+
+		if row, ok := element.(*ast.CompositeLit); ok && row.Type == nil {
+			rows.Add(row)
+		}
+	}
+}
+
+func isCheckedLiteral(literal *ast.CompositeLit, typ ast.Expr, rows set.Set[*ast.CompositeLit]) bool {
 	if len(literal.Elts) < 2 {
 		return false
 	}
-	if literal.Type == nil {
-		_, isMap := inferredType.(*ast.MapType)
-		return isMap
-	}
-
-	switch types.literalUnderlyingType(literal.Type).(type) {
+	switch typ.(type) {
 	case *ast.MapType:
 		return true
 	case *ast.ArrayType:
+		return false
+	}
+
+	if rows.Contains(literal) {
 		return false
 	}
 
@@ -141,83 +179,6 @@ func (types literalTypes) isCheckedLiteral(literal *ast.CompositeLit, inferredTy
 	}
 
 	return true
-}
-
-// inferNestedLiteralTypes records omitted types before the AST visits child literals.
-func (types literalTypes) inferNestedLiteralTypes(literal *ast.CompositeLit,
-	inferredTypes map[*ast.CompositeLit]ast.Expr) {
-
-	typ := literal.Type
-	if typ == nil {
-		typ = inferredTypes[literal]
-	}
-
-	switch typ := types.literalUnderlyingType(typ).(type) {
-	case *ast.ArrayType:
-		for _, element := range literal.Elts {
-			if keyed, ok := element.(*ast.KeyValueExpr); ok {
-				element = keyed.Value
-			}
-
-			types.inferLiteralType(element, typ.Elt, inferredTypes)
-		}
-
-	case *ast.MapType:
-		for _, element := range literal.Elts {
-			if keyed, ok := element.(*ast.KeyValueExpr); ok {
-				types.inferLiteralType(keyed.Key, typ.Key, inferredTypes)
-				types.inferLiteralType(keyed.Value, typ.Value, inferredTypes)
-			}
-		}
-	}
-}
-
-func (types literalTypes) inferLiteralType(expr, typ ast.Expr, inferredTypes map[*ast.CompositeLit]ast.Expr) {
-	literal, ok := expr.(*ast.CompositeLit)
-	if !ok || literal.Type != nil {
-		return
-	}
-	typ = types.literalUnderlyingType(typ)
-	if pointer, ok := typ.(*ast.StarExpr); ok {
-		typ = types.literalUnderlyingType(pointer.X)
-	}
-
-	inferredTypes[literal] = typ
-}
-
-// literalUnderlyingType follows type declarations in the package.
-func (types literalTypes) literalUnderlyingType(expr ast.Expr) ast.Expr {
-	seen := set.New[ast.Expr]()
-	for expr != nil && !seen.Contains(expr) {
-		seen.Add(expr)
-		switch typ := expr.(type) {
-		case *ast.Ident:
-			if typ.Obj == nil {
-				expr = types[typ.Name]
-				continue
-			}
-			spec, ok := typ.Obj.Decl.(*ast.TypeSpec)
-			if !ok {
-				return nil
-			}
-
-			expr = spec.Type
-
-		case *ast.ParenExpr:
-			expr = typ.X
-
-		case *ast.IndexExpr:
-			expr = typ.X
-
-		case *ast.IndexListExpr:
-			expr = typ.X
-
-		default:
-			return expr
-		}
-	}
-
-	return nil
 }
 
 // sharedLineFieldPos returns the position of a field that shares a line with the opening brace or the previous field.

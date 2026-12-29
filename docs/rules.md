@@ -233,7 +233,10 @@ Comment lines do not count as empty lines. The rule ignores `_test.go` files.
 
 The first entry must start on a new line after the opening brace. The rule finds the type of a literal from
 named collection types in the same package. Cross-file lookup uses the default Go build
-context. The rule also checks nested maps that omit their type.
+context. The rule also checks nested maps and keyed structs that omit their type.
+A struct that omits its type can keep its fields together if the collection entry
+shares no line with another entry or with the outer braces. This exception lets
+you keep one record per line in a table.
 
 ### codequality-switch-case-separation
 
@@ -268,7 +271,7 @@ the values of a set in a stable order.
 | `logging-nil-check` | warning | Unnecessary nil checks before logger calls |
 | `logging-specialized-field` | warning | `log.Int()` or `log.Uint()` with a cast value that has its own field type, such as `log.Uint16()` |
 | `logging-type-formatting` | warning | `fmt.Sprintf("%T", ...)` where `log.Type()` is preferred |
-| `logging-zero-value` | warning | Prefer `nil` for a disabled logger. Both `nil` and `&log.Logger{}` accept log calls. |
+| `logging-zero-value` | warning | Prefer `nil` for a disabled logger. The rule also detects empty logger pointers in collections such as `[]*log.Logger{{}}`. |
 
 Examples:
 

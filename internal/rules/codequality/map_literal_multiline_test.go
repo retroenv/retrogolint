@@ -37,8 +37,16 @@ func TestMapLiteralMultilineRule(t *testing.T) {
 		{name: "pointer to map", code: `var m = []*map[string]int{{"a": 1, "b": 2}}`, want: 1},
 		{name: "multiline nested map", code: "var m = []map[string]int{{\n\"a\": 1,\n\"b\": 2,\n}}"},
 		{name: "nested slice exempt", code: `var m = [][]int{{1, 2}}`},
-		{name: "nested struct exempt", code: `type S struct { A, B int }; var s = []S{{A: 1, B: 2}}`},
-		{name: "map key struct exempt", code: `type S struct { A, B int }; var m = map[S]int{{A: 1, B: 2}: 1}`},
+		{name: "nested struct", code: `type S struct { A, B int }; var s = []S{{A: 1, B: 2}}`, want: 1},
+		{name: "map key struct", code: `type S struct { A, B int }; var m = map[S]int{{A: 1, B: 2}: 1}`, want: 1},
+		{name: "imported struct", code: `var fds = []unix.PollFd{{Fd: 1, Events: unix.POLLIN}}`, want: 1},
+		{name: "pointer value", code: `type S struct { A, B int }; var m = map[int]*S{0: {A: 1, B: 2}}`, want: 1},
+		{name: "shared rows", code: "var s = []S{\n{A: 1, B: 2}, {A: 3, B: 4},\n}", want: 2},
+		{name: "separate rows", code: "var s = []S{\n{A: 1, B: 2},\n{A: 3, B: 4},\n}"},
+		{name: "indexed row", code: "var s = [5]S{\n3: {A: 1, B: 2},\n}"},
+		{name: "map row", code: "var m = map[int]S{\n0: {A: 1, B: 2},\n}"},
+		{name: "map key row", code: "var m = map[S]int{\n{A: 1, B: 2}: 0,\n}"},
+		{name: "indexed array", code: `const a, b = 0, 1; var m = [][2]int{{a: 1, b: 2}}`},
 	}
 	rule := NewStructLiteralMultilineRule()
 	for _, test := range tests {

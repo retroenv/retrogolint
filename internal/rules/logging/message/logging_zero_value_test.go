@@ -17,6 +17,18 @@ func TestLoggingZeroValueRule(t *testing.T) {
 		wantCount int
 	}{
 		{
+			name: "omitted pointer types",
+			code: `package main
+import "log"
+type Group []*log.Logger
+var a = Group{{}}
+var b = map[string][]*log.Logger{"group": {{}}}
+var c = []log.Logger{{}}
+var d = []*log.Logger{nil}
+`,
+			wantCount: 2,
+		},
+		{
 			name: "detects &log.Logger{}",
 			code: `package main
 

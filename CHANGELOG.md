@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v1.1.1] - 2026-12-28
+
+Fixed:
+
+* `codequality-struct-literal-multiline` now checks keyed structs that omit their type in slices, arrays, and maps. You can keep fields together if each entry is on a separate line from the other entries and the outer braces.
+* `logging-zero-value` now reports empty logger pointers in collections such as `[]*log.Logger{{}}` and recommends `nil` for a disabled logger.
+
 ## [v1.1.0] - 2026-12-24
 
 Added:

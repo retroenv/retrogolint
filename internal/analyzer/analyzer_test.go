@@ -75,6 +75,8 @@ func TestAnalyzer_AnalyzeFiles_InvalidFixtures(t *testing.T) {
 		{file: "multi_assign.go", rule: "codequality-multi-assign", wantViolations: 1},
 		{file: "range_literal.go", rule: "codequality-range-literal", wantViolations: 1},
 		{file: "interface_multiline.go", rule: "codequality-interface-multiline", wantViolations: 1},
+		{file: "nested_literal.go", rule: "codequality-struct-literal-multiline", wantViolations: 1},
+		{file: "zero_value.go", rule: "logging-zero-value", wantViolations: 1},
 		{file: "map_literal_multiline.go", rule: "codequality-struct-literal-multiline", wantViolations: 3},
 		{file: "assert_equal_len_test.go", rule: "assert-usage", wantViolations: 3},
 		{file: "assert_usage_test.go", rule: "assert-usage", wantViolations: 13},

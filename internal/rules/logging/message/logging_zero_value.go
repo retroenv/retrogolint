@@ -4,6 +4,7 @@ import (
 	"go/ast"
 	"go/token"
 
+	"github.com/retroenv/retrogolint/internal/literal"
 	"github.com/retroenv/retrogolint/internal/rules/api"
 	"github.com/retroenv/retrogolint/internal/violation"
 )
@@ -40,28 +41,36 @@ func (r *LoggingZeroValueRule) Category() string {
 func (r *LoggingZeroValueRule) Check(fset *token.FileSet, file *ast.File) []violation.Violation {
 	var violations []violation.Violation
 
+	var resolver literal.Resolver
 	ast.Inspect(file, func(n ast.Node) bool {
-		// Look for unary expressions (& operator)
-		unaryExpr, ok := n.(*ast.UnaryExpr)
-		if !ok || unaryExpr.Op != token.AND {
+		var typ ast.Expr
+		switch expr := n.(type) {
+		case *ast.UnaryExpr:
+			if expr.Op != token.AND {
+				return true
+			}
+			lit, ok := ast.Unparen(expr.X).(*ast.CompositeLit)
+			if !ok || len(lit.Elts) != 0 {
+				return true
+			}
+			typ = lit.Type
+
+		case *ast.CompositeLit:
+			resolved, indirect := resolver.Resolve(expr)
+			if !indirect || len(expr.Elts) != 0 {
+				return true
+			}
+			typ = resolved
+
+		default:
 			return true
 		}
 
-		compLit, ok := unaryExpr.X.(*ast.CompositeLit)
-		if !ok {
+		if !r.isLogLogger(typ) {
 			return true
 		}
 
-		// Check if it's an empty composite literal (no elements)
-		if len(compLit.Elts) > 0 {
-			return true
-		}
-
-		if !r.isLogLogger(compLit.Type) {
-			return true
-		}
-
-		pos := fset.Position(unaryExpr.Pos())
+		pos := fset.Position(n.Pos())
 
 		violations = append(violations, violation.Violation{
 			Rule:     r.Name(),
